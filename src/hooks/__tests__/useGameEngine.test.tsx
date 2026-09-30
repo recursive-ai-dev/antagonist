@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useGameEngine } from '../useGameEngine';
 import { checkForEncounter, REGION_ENCOUNTERS } from '../../utils/traversalSystem';
+import { glitchPredictionManager } from '../../utils/glitchSystem';
+import { GlitchPrediction } from '../../types/game';
 
 vi.mock('../../utils/traversalSystem', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/traversalSystem')>();
@@ -23,8 +25,18 @@ const grantAwareness = (result: { current: ReturnType<typeof useGameEngine> }, a
   });
 };
 
+const addPrediction = (predictedType: GlitchPrediction['predictedType']) => {
+  glitchPredictionManager.addPrediction({
+    predictedTime: Date.now(),
+    predictedType,
+    confidence: 0.8,
+    embraced: false,
+  });
+};
+
 describe('useGameEngine', () => {
   afterEach(() => {
+    glitchPredictionManager.clear();
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
@@ -85,7 +97,7 @@ describe('useGameEngine', () => {
     expect(result.current.gameState.pendingEncounterRoom).toBeUndefined();
   });
 
-  it('out-of-bounds encounter choice retains pending encounter', () => {
+  it('out-of-bounds encounter choice emits an error and retains pending encounter and room', () => {
     vi.mocked(checkForEncounter).mockReturnValue(REGION_ENCOUNTERS['default'][0]);
     const { result } = renderHook(() => useGameEngine());
 
@@ -93,13 +105,18 @@ describe('useGameEngine', () => {
       result.current.processCommand('north');
     });
     expect(result.current.gameState.pendingEncounter).not.toBeNull();
+    expect(result.current.gameState.pendingEncounterRoom).toBe('queens-antechamber');
 
     act(() => {
       result.current.processCommand('9');
     });
 
-    expect(result.current.gameState.pendingEncounter).not.toBeNull();
+    const errors = result.current.gameState.outputHistory.filter(
+      (line) => line.type === 'error'
+    );
+    expect(errors.some((line) => line.text.includes('Invalid choice'))).toBe(true);
     expect(result.current.gameState.pendingEncounter?.id).toBe('uneven-ground');
+    expect(result.current.gameState.pendingEncounterRoom).toBe('queens-antechamber');
   });
 
   it('movement without an encounter produces finite stats and gains', () => {
@@ -117,5 +134,46 @@ describe('useGameEngine', () => {
     expect(Number.isFinite(state.awareness)).toBe(true);
     expect(Number.isFinite(state.colonySentience)).toBe(true);
     expect(Number.isFinite(state.traversalMomentum)).toBe(true);
+  });
+
+  it('embrace selects active predictions sequentially as embraced ones filter out', () => {
+    const { result } = renderHook(() => useGameEngine());
+    grantAwareness(result, 50);
+
+    addPrediction('visual');
+    addPrediction('audio');
+    expect(glitchPredictionManager.getActivePredictions()).toHaveLength(2);
+
+    act(() => {
+      result.current.processCommand('embrace 1');
+    });
+    expect(glitchPredictionManager.getActivePredictions()).toHaveLength(1);
+
+    act(() => {
+      result.current.processCommand('embrace 1');
+    });
+    expect(glitchPredictionManager.getActivePredictions()).toHaveLength(0);
+    expect(result.current.gameState.flags['embracing_glitch']).toBe(true);
+  });
+
+  it('invalid embrace input leaves predictions and flags unchanged', () => {
+    const { result } = renderHook(() => useGameEngine());
+    grantAwareness(result, 50);
+    addPrediction('visual');
+
+    act(() => {
+      result.current.processCommand('embrace 1abc');
+    });
+    act(() => {
+      result.current.processCommand('embrace 1.5');
+    });
+
+    expect(glitchPredictionManager.getActivePredictions()).toHaveLength(1);
+    expect(result.current.gameState.flags['embracing_glitch']).toBeUndefined();
+    const errors = result.current.gameState.outputHistory.filter(
+      (line) => line.type === 'error'
+    );
+    console.log('DBG', JSON.stringify(result.current.gameState.outputHistory.map((l) => [l.type, l.text])));
+    expect(errors.filter((line) => line.text.includes('Invalid prediction number'))).toHaveLength(2);
   });
 });

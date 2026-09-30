@@ -102,6 +102,38 @@ describe('App integration', () => {
     expect(screen.queryByRole('button', { name: /Load Game/ })).toBeNull();
   });
 
+  it('renders Begin Simulation without crashing when storage access throws', async () => {
+    const getItem = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new DOMException('Access denied', 'SecurityError');
+      });
+
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Begin Simulation' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    getItem.mockRestore();
+  });
+
+  it('a valid-JSON save with an unknown room keeps the start overlay open', async () => {
+    await seedSave();
+    const raw = localStorage.getItem('ant-sim-save-v2');
+    const parsed = JSON.parse(raw!);
+    parsed.gameState.currentRoom = 'nonexistent-room';
+    localStorage.setItem('ant-sim-save-v2', JSON.stringify(parsed));
+
+    render(<App />);
+
+    const continueButton = await screen.findByRole('button', { name: 'Continue' });
+    await act(async () => {
+      fireEvent.click(continueButton);
+    });
+
+    expect(screen.getByRole('button', { name: 'Begin Simulation' })).toBeTruthy();
+    expect(await screen.findByText('Load Failed')).toBeTruthy();
+  });
+
   it('invalid save leaves the start overlay open and shows an error notification', async () => {
     localStorage.setItem('ant-sim-save-v2', '{"corrupted":');
     localStorage.setItem('ant-sim-settings-v2', JSON.stringify(DEFAULT_SETTINGS));
