@@ -655,7 +655,7 @@ class LiminalSoundscape {
     await Promise.all(fadeIn);
   }
 
-  private getLayerVolume(layerId: string): number {
+  private getLayerVolume(_layerId: string): number {
     // Default volume, can be customized per layer
     return 0.7;
   }

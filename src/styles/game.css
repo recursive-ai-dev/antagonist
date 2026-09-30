@@ -217,6 +217,11 @@ body {
   opacity: 1 !important;
 }
 
+.high-contrast .mycelial-texture,
+.high-contrast .cave-art {
+  display: none !important;
+}
+
 /* ===== TEXTURE OVERLAYS ===== */
 .soil-texture {
   position: relative;

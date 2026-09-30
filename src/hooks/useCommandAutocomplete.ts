@@ -176,7 +176,6 @@ export function useCommandAutocomplete({
 
     const inputLower = currentInput.toLowerCase();
     const words = inputLower.split(' ');
-    const firstWord = words[0];
 
     // If there's a space, don't autocomplete (we're past the command)
     if (words.length > 1) {

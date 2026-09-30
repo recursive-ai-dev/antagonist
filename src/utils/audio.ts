@@ -1,8 +1,7 @@
-import { GameSettings, GameEvent } from '../types/game';
+import { GameSettings } from '../types/game';
 import { eventBus, EventBus } from './eventBus';
 import { elevenLabsAudio } from './elevenLabsAudio';
 import { liminalSoundscape } from './liminalSoundscape';
-import { formicLanguage } from './formicLanguage';
 
 export type SoundType = 'ambient' | 'music' | 'sfx' | 'voice';
 
@@ -50,7 +49,8 @@ class AudioEngine {
       
       // Initialize liminal soundscape
       await liminalSoundscape.initialize();
-      
+      this.updateLiminalVolume();
+
       // Subscribe to game events
       this.setupEventListeners();
 
@@ -58,6 +58,7 @@ class AudioEngine {
       console.log('[AudioEngine] Initialized successfully (ElevenLabs + Liminal Soundscape)');
     } catch (error) {
       console.warn('[AudioEngine] Failed to initialize:', error);
+      throw error;
     }
   }
 
@@ -81,6 +82,7 @@ class AudioEngine {
       {
         eventType: 'GLITCH',
         handler: (event) => {
+          if (event.type !== 'GLITCH') return;
           console.log(`[AudioEngine][game_tick=${Date.now()}] Glitch sound triggered, intensity=${event.intensity}`);
           if (event.intensity > 0.5) {
             this.playGlitchSound();
@@ -90,6 +92,7 @@ class AudioEngine {
       {
         eventType: 'ROOM_ENTER',
         handler: (event) => {
+          if (event.type !== 'ROOM_ENTER') return;
           console.log(`[AudioEngine][game_tick=${Date.now()}] Room transition: ${event.previousRoom} -> ${event.roomId}`);
           this.playRoomTransitionSound();
         },
@@ -106,17 +109,10 @@ class AudioEngine {
     ]);
   }
 
-  private cleanup(): void {
-    if (this.unsubscribe) {
-      this.unsubscribe();
-      this.unsubscribe = null;
-    }
-  }
-
   /**
    * Load an audio file from URL
    */
-  async loadSound(id: string, url: string, type: SoundType = 'sfx'): Promise<AudioBuffer> {
+  async loadSound(id: string, url: string, _type: SoundType = 'sfx'): Promise<AudioBuffer> {
     // Return cached buffer if available
     const cached = this.loadedBuffers.get(id);
     if (cached) return cached;
@@ -247,6 +243,13 @@ class AudioEngine {
     Object.keys(this.gainNodes).forEach((type) => {
       this.updateVolume(type as SoundType);
     });
+    this.updateLiminalVolume();
+  }
+
+  private updateLiminalVolume(): void {
+    if (!this.settings) return;
+    const targetVolume = this.muted ? 0 : this.settings.masterVolume * this.settings.musicVolume;
+    liminalSoundscape.setVolume(targetVolume);
   }
 
   private updateVolume(type: SoundType): void {
@@ -502,6 +505,7 @@ class AudioEngine {
     Object.keys(this.gainNodes).forEach((type) => {
       this.updateVolume(type as SoundType);
     });
+    this.updateLiminalVolume();
   }
 
   isMuted(): boolean {
@@ -521,6 +525,7 @@ class AudioEngine {
 
   resume(): void {
     this.resumeAudioContext();
+    liminalSoundscape.resume();
   }
 
   /**

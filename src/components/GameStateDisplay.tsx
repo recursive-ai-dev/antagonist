@@ -12,19 +12,15 @@ import {
   Brain,
   Zap,
   Target,
-  TrendingUp,
-  TrendingDown,
-  Clock,
   Layers,
   Eye,
-  MessageCircle,
   Sparkles,
   ChevronDown,
   ChevronUp,
   Settings2
 } from 'lucide-react';
-import { GameState, TraversalMode, ComboTier, ActionType } from '../types/game';
-import { Button, Tooltip } from './ui';
+import { GameState, TraversalMode } from '../types/game';
+import { Tooltip } from './ui';
 import { cn } from '@/utils/cn';
 import { FEEDBACK_CONFIG } from '@/utils/feedbackEngine';
 import { expansionVariants, progressFillTransition } from '@/utils/motionPresets';
@@ -79,11 +75,6 @@ export function GameStateDisplay({
       [section]: !prev[section],
     }));
   };
-
-  const saturationValues = Object.entries(gameState.actionSaturation);
-  const avgSaturation = saturationValues.length > 0
-    ? saturationValues.reduce((sum, [, val]) => sum + val, 0) / saturationValues.length
-    : 0;
 
   return (
     <motion.div
@@ -456,7 +447,7 @@ interface SaturationSectionProps {
   onToggle: () => void;
 }
 
-function SaturationSection({ gameState, displayMode, expanded, onToggle }: SaturationSectionProps) {
+function SaturationSection({ gameState, displayMode: _displayMode, expanded, onToggle }: SaturationSectionProps) {
   const saturationEntries = Object.entries(gameState.actionSaturation);
   const overloadActive = gameState.overloadActive;
 
@@ -547,7 +538,7 @@ interface GlitchSectionProps {
   onToggle: () => void;
 }
 
-function GlitchSection({ gameState, displayMode, expanded, onToggle }: GlitchSectionProps) {
+function GlitchSection({ gameState, displayMode: _displayMode, expanded, onToggle }: GlitchSectionProps) {
   const affinity = gameState.chaosAffinity;
   const debt = gameState.glitchDebt;
   const predictions = gameState.glitchPredictions.length;

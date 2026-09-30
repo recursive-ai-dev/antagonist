@@ -44,13 +44,6 @@ export const CommandInput = forwardRef<CommandInputRef, CommandInputProps>(funct
     }
   };
 
-  const handleDirectionalClick = (direction: string, label: string) => {
-    if (!disabled) {
-      announce(`Moving ${label}`, 'polite');
-      onDirectionalMove?.(direction);
-    }
-  };
-
   const handleActionClick = (command: string, label: string) => {
     if (!disabled) {
       announce(`Action: ${label}`, 'polite');

@@ -10,7 +10,7 @@
  * - Dialogue progression
  */
 
-import { GameState, StateMutation, ActionType, BuildArchetype, ComboTier } from '../types/game';
+import { GameState, StateMutation, ActionType } from '../types/game';
 import {
   updateMomentum,
   decayMomentumOnAction,
@@ -19,9 +19,7 @@ import {
 } from './traversalSystem';
 import {
   buildSystem,
-  ARCHETYPE_PROFILES,
   SATURATION_CONFIG,
-  COMBO_CONFIG,
 } from './buildSystem';
 import {
   glitchPredictionManager,
@@ -31,12 +29,10 @@ import {
 import {
   DIALOGUE_CONFIG,
   updateDialogueProgress,
-  getAwakeningPreview,
 } from './dialogueSystem';
 import {
   flowStateManager,
   applyFlowMultiplier,
-  hasFlowBonus,
 } from './flowStateSystem';
 import { telemetryManager } from './telemetry';
 import { masteryManager } from './masterySystem';
@@ -215,11 +211,7 @@ export function processAction(
   }
   
   // Apply recovery to other action types
-  const recoveredSaturation = buildSystem.applySaturationRecovery(
-    gameState.actionSaturation,
-    actionType
-  );
-  
+
   // Update combo
   const comboResult = buildSystem.updateCombo(actionType, gameState.activeCombo, timestamp);
   if (comboResult.combo !== gameState.activeCombo || comboResult.tierChanged) {
@@ -272,14 +264,17 @@ export function processAction(
       feedback.push(`BUILD LEVEL UP: ${gameState.buildProgression.archetype.toUpperCase()} Level ${buildResult.newLevel}!`);
       
       // Check for available skill nodes
-      const availableNodes = buildSystem.getAvailableSkillNodes(
-        buildResult.newLevel as BuildArchetype,
-        buildResult.newLevel,
-        gameState.skillTree[gameState.buildProgression.archetype]?.unlockedNodes || []
-      );
-      
-      if (availableNodes.length > 0) {
-        feedback.push(`Skill nodes available: ${availableNodes.map(n => n.name).join(', ')}`);
+      const archetype = gameState.buildProgression.archetype;
+      if (archetype !== 'none') {
+        const availableNodes = buildSystem.getAvailableSkillNodes(
+          archetype,
+          buildResult.newLevel,
+          gameState.skillTree[archetype]?.unlockedNodes || []
+        );
+
+        if (availableNodes.length > 0) {
+          feedback.push(`Skill nodes available: ${availableNodes.map(n => n.name).join(', ')}`);
+        }
       }
     } else if (buildResult.newXp > gameState.buildProgression.xp) {
       mutations.push({
@@ -358,12 +353,16 @@ export function processDialogue(
   // Apply mutations
   mutations.push({
     type: 'DIALOGUE_PROGRESS_UPDATE',
-    npcId,
-    progress: {
-      relationship: result.relationship,
-      trustLevel: result.trustLevel,
-      socraticProgress: Math.round(result.socraticProgress),
-      emotionalState: result.emotionalState,
+    payload: {
+      npcId,
+      progress: {
+        relationship: result.relationship,
+        trustLevel: result.trustLevel,
+        socraticProgress: Math.round(result.socraticProgress),
+        emotionalState: result.emotionalState,
+        topicsDiscussed: currentProgress.topicsDiscussed,
+        awakeningThreshold: currentProgress.awakeningThreshold,
+      },
     },
   });
   
@@ -431,7 +430,7 @@ export function processGlitchPrediction(
   
   if (chance > 0 && Math.random() < chance) {
     // Generate prediction (using manager internally)
-    const prediction = glitchPredictionManager.addPrediction({
+    glitchPredictionManager.addPrediction({
       predictedTime: Date.now() + 20000,
       predictedType: 'narrative',
       confidence: chance,
@@ -600,7 +599,7 @@ export function processActionWithFlow(
   feedback.push(flowStateManager.getNarrativeDescription());
 
   // 2. Update saturation (keep for backward compatibility)
-  const saturationResult = buildSystem.updateSaturation(actionType, gameState.actionSaturation);
+  buildSystem.updateSaturation(actionType, gameState.actionSaturation);
   mutations.push({
     type: 'SATURATION_CHANGE',
     actionType,
@@ -639,6 +638,7 @@ export function processActionWithFlow(
 
   // 6. Build XP gain
   const xpGain = Math.floor((baseAwareness + baseSentience) * gainCalculation.archetypeMultiplier);
+  let leveledUp = false;
   if (xpGain > 0) {
     const buildResult = buildSystem.grantBuildXP(
       gameState.buildProgression.archetype,
@@ -646,6 +646,7 @@ export function processActionWithFlow(
       gameState.buildProgression.xp,
       xpGain
     );
+    leveledUp = buildResult.leveledUp;
 
     if (buildResult.leveledUp) {
       mutations.push({
@@ -675,7 +676,7 @@ export function processActionWithFlow(
     outcome_variance: calculateOutcomeVariance(baseAwareness, flowAwareness),
     archetype: gameState.buildProgression.archetype,
     xp_gained: xpGain,
-    leveled_up: buildResult?.leveledUp || false,
+    leveled_up: leveledUp,
     saturation_level: gameState.actionSaturation[actionType] || 0,
     gameState,
   });

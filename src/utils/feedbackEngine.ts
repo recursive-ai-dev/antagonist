@@ -127,7 +127,7 @@ export class SeededRandom {
 export interface FeedbackResult {
   audio?: {
     type: string;
-    params: Record<string, number>;
+    params: Record<string, number | number[]>;
   };
   visual?: {
     effect: string;
@@ -190,7 +190,7 @@ export class FeedbackEngine {
     hash += gameState.visitedRooms.length;
     
     // Add context factors
-    for (const [key, value] of Object.entries(context)) {
+    for (const [, value] of Object.entries(context)) {
       if (typeof value === 'number') {
         hash += Math.floor(value);
       } else if (typeof value === 'string') {
@@ -206,7 +206,7 @@ export class FeedbackEngine {
    */
   private generateMovementFeedback(
     gameState: GameState,
-    rng: SeededRandom
+    _rng: SeededRandom
   ): FeedbackResult {
     const momentum = gameState.traversalMomentum;
     const mode = gameState.traversalMode;
@@ -249,7 +249,7 @@ export class FeedbackEngine {
    */
   private generateGlitchFeedback(
     gameState: GameState,
-    rng: SeededRandom,
+    _rng: SeededRandom,
     context: Record<string, unknown>
   ): FeedbackResult {
     const intensity = FEEDBACK_CONFIG.visual.glitchIntensity(

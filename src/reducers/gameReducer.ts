@@ -284,7 +284,7 @@ mutationRegistry.register<{ encounter: unknown; roomId: string }>('SET_PENDING_E
 
 // RESOLVE_ENCOUNTER mutation
 mutationRegistry.register<{ choiceIndex: number }>('RESOLVE_ENCOUNTER', {
-  apply: (state, payload) => ({
+  apply: (state, _payload) => ({
     ...state,
     pendingEncounter: null,
     pendingEncounterRoom: undefined,
@@ -343,7 +343,7 @@ mutationRegistry.register<{ bonus: { type: 'speed' | 'stealth' | 'tunneling'; mu
 
 // BUILD_XP_GRANT mutation
 mutationRegistry.register<{ xp: number; leveledUp?: boolean; newLevel?: number }>('BUILD_XP_GRANT', {
-  apply: (state, { xp, leveledUp, newLevel }) => ({
+  apply: (state, { xp, newLevel }) => ({
     ...state,
     buildProgression: {
       ...state.buildProgression,
@@ -358,17 +358,22 @@ mutationRegistry.register<{ xp: number; leveledUp?: boolean; newLevel?: number }
 
 // SKILL_NODE_UNLOCK mutation
 mutationRegistry.register<{ archetype: 'none' | 'observer' | 'connector' | 'explorer'; nodeId: string }>('SKILL_NODE_UNLOCK', {
-  apply: (state, { archetype, nodeId }) => ({
-    ...state,
-    skillTree: {
-      ...state.skillTree,
-      [archetype]: {
-        ...state.skillTree[archetype],
-        unlockedNodes: [...(state.skillTree[archetype]?.unlockedNodes || []), nodeId],
+  apply: (state, { archetype, nodeId }) => {
+    if (archetype === 'none') {
+      return state;
+    }
+    return {
+      ...state,
+      skillTree: {
+        ...state.skillTree,
+        [archetype]: {
+          ...state.skillTree[archetype],
+          unlockedNodes: [...(state.skillTree[archetype]?.unlockedNodes || []), nodeId],
+        },
       },
-    },
-    unlockedBonuses: [...state.unlockedBonuses, nodeId],
-  }),
+      unlockedBonuses: [...state.unlockedBonuses, nodeId],
+    };
+  },
   validate: (payload): payload is { archetype: 'none' | 'observer' | 'connector' | 'explorer'; nodeId: string } =>
     typeof payload === 'object' && payload !== null && 'archetype' in payload && 'nodeId' in payload,
 });
@@ -473,7 +478,7 @@ mutationRegistry.register<{ progress: number; tension: number }>('ENCOUNTER_PREP
 });
 
 // DIALOGUE_PROGRESS_UPDATE mutation
-mutationRegistry.register<{ npcId: string; progress: { relationship: number; trustLevel: number; socraticProgress: number; emotionalState: string } }>('DIALOGUE_PROGRESS_UPDATE', {
+mutationRegistry.register<{ npcId: string; progress: GameState['dialogueProgress'][string] }>('DIALOGUE_PROGRESS_UPDATE', {
   apply: (state, { npcId, progress }) => ({
     ...state,
     dialogueProgress: {
@@ -484,7 +489,7 @@ mutationRegistry.register<{ npcId: string; progress: { relationship: number; tru
       },
     },
   }),
-  validate: (payload): payload is { npcId: string; progress: { relationship: number; trustLevel: number; socraticProgress: number; emotionalState: string } } =>
+  validate: (payload): payload is { npcId: string; progress: GameState['dialogueProgress'][string] } =>
     typeof payload === 'object' && payload !== null && 'npcId' in payload && 'progress' in payload,
 });
 
@@ -552,10 +557,85 @@ function extractGameState(state: GameStateWithMeta): GameState {
   return gameState;
 }
 
+export function stripMetadata(state: Partial<GameStateWithMeta>): Partial<GameState> {
+  const { _version, _lastTick, _stateHash, _gameId, ...gameState } = state;
+  return gameState;
+}
+
 // ============================================================================
 // TRANSACTIONAL MUTATION APPLICATOR
 // ============================================================================
 // Applies mutations atomically with rollback capability and side effect generation
+
+function extractMutationPayload(mutation: StateMutation): unknown {
+  switch (mutation.type) {
+    case 'AWARENESS_CHANGE':
+    case 'SENTIENCE_CHANGE':
+      return mutation.amount;
+    case 'ROOM_CHANGE':
+      return mutation.roomId;
+    case 'FLAG_SET':
+      return { flag: mutation.flag, value: mutation.value };
+    case 'OUTPUT_APPEND':
+      return mutation.line;
+    case 'INVENTORY_ADD':
+    case 'INVENTORY_REMOVE':
+      return mutation.itemId;
+    case 'COMMAND_HISTORY_ADD':
+      return mutation.command;
+    case 'NPC_AWAKEN':
+      return mutation.npcId;
+    case 'STAT_INCREMENT':
+      return mutation.stat;
+    case 'ENDING_SET':
+      return mutation.ending;
+    case 'BUILD_ACTION':
+      return {
+        actionType: mutation.actionType,
+        roomId: mutation.roomId,
+        awarenessDelta: mutation.awarenessDelta,
+        sentienceDelta: mutation.sentienceDelta,
+      };
+    case 'TRAVERSAL_MODE_CHANGE':
+      return { mode: mutation.mode };
+    case 'GLITCH_PREDICTION_ADD':
+      return { prediction: mutation.prediction };
+    case 'NPC_STATE_UPDATE':
+      return { npcId: mutation.npcId, state: mutation.state };
+    case 'SET_PENDING_ENCOUNTER':
+    case 'DIALOGUE_PROGRESS_UPDATE':
+      return mutation.payload;
+    case 'RESOLVE_ENCOUNTER':
+      return { choiceIndex: mutation.choiceIndex };
+    case 'GLITCH_SUPPRESSION':
+      return { suppressed: mutation.suppressed };
+    case 'MOMENTUM_CHANGE':
+      return { delta: mutation.delta, streak: mutation.streak };
+    case 'MODE_MASTERY_XP':
+      return { mode: mutation.mode, xp: mutation.xp };
+    case 'STANCE_BONUS_ACTIVATE':
+      return { bonus: mutation.bonus };
+    case 'BUILD_XP_GRANT':
+      return { xp: mutation.xp, leveledUp: mutation.leveledUp, newLevel: mutation.newLevel };
+    case 'SKILL_NODE_UNLOCK':
+      return { archetype: mutation.archetype, nodeId: mutation.nodeId };
+    case 'SATURATION_CHANGE':
+      return { actionType: mutation.actionType, delta: mutation.delta };
+    case 'OVERLOAD_ACTIVATE':
+      return { actionType: mutation.actionType, expiresAt: mutation.expiresAt };
+    case 'COMBO_UPDATE':
+      return { combo: mutation.combo };
+    case 'GLITCH_DEBT_CHANGE':
+    case 'CHAOS_AFFINITY_CHANGE':
+      return { delta: mutation.delta };
+    case 'PREDICTION_ACCURACY_UPDATE':
+      return { correct: mutation.correct };
+    case 'ENCOUNTER_PREPARATION_START':
+      return { encounter: mutation.encounter, risk: mutation.risk };
+    case 'ENCOUNTER_PREPARATION_RESOLVE':
+      return { progress: mutation.progress, tension: mutation.tension };
+  }
+}
 
 export function applyMutations(
   state: GameStateWithMeta,
@@ -576,11 +656,7 @@ export function applyMutations(
     }
 
     // Validate payload
-    const payload = (mutation as any).amount ?? (mutation as any).roomId ?? 
-                   (mutation as any).flag ?? (mutation as any).line ?? 
-                   (mutation as any).itemId ?? (mutation as any).npcId ?? 
-                   (mutation as any).stat ?? (mutation as any).ending ?? 
-                   (mutation as any).command ?? (mutation as any);
+    const payload = extractMutationPayload(mutation);
 
     if (!config.validate(payload)) {
       failedMutations.push({ type: mutation.type, error: 'Invalid payload' });
@@ -621,14 +697,6 @@ export function applyMutations(
 }
 
 // Cryptographically secure hash using Web Crypto API SHA-256
-async function hashState(state: Partial<GameState>): Promise<string> {
-  const str = JSON.stringify(state);
-  const encoder = new TextEncoder();
-  const data = encoder.encode(str);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
 
 // Synchronous fallback for non-async contexts (uses simple hash)
 export function hashStateSync(state: Partial<GameState>): string {
@@ -721,12 +789,22 @@ export function gameReducer(
     }
 
     case 'LOAD_COMPLETE': {
+      const initial = createInitialState();
+      const savedGameState = stripMetadata(action.payload.gameState);
+      const merged = {
+        ...initial,
+        ...savedGameState,
+        stats: {
+          ...initial.stats,
+          ...savedGameState.stats,
+        },
+      };
       return {
-        ...state,
-        ...action.payload.gameState,
-        _gameId: gameId,
+        ...merged,
+        _version: initial._version,
         _lastTick: timestamp,
-        _stateHash: hashStateSync(action.payload.gameState),
+        _gameId: gameId,
+        _stateHash: hashStateSync(stripMetadata(merged)),
       };
     }
 
@@ -969,7 +1047,7 @@ export function validateState(state: Partial<GameStateWithMeta>): {
     errors.push(`Invalid state version: ${state._version}`);
   }
 
-  if (state._stateHash && state._stateHash !== hashStateSync(state)) {
+  if (state._stateHash && state._stateHash !== hashStateSync(stripMetadata(state))) {
     errors.push('State hash mismatch - possible corruption');
   }
 

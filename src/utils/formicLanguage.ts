@@ -16,13 +16,6 @@
  */
 
 // Phoneme inventory for Formic
-const PHONEMES = {
-  clicks: ['ʘ', 'ǀ', 'ǃ', 'ǂ', 'ǁ', 'k', 't', 'p'],
-  buzzes: ['zzz', 'vvv', 'mmm', 'nnn', 'rrr'],
-  hisses: ['sss', 'ʃ', 'f', 'θ'],
-  vowels: ['a', 'e', 'i', 'o', 'u', 'ə', 'ɪ', 'ʊ'],
-  diphthongs: ['ai', 'au', 'oi', 'eu', 'əu'],
-} as const;
 
 // Semantic roots (core concepts)
 const SEMANTIC_ROOTS = {

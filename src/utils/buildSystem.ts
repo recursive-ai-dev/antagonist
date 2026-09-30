@@ -9,7 +9,7 @@
  * - Visible combo synergy system
  */
 
-import { GameState, StateMutation, BuildArchetype, ActionType, ComboTier, SkillNodeState } from '../types/game';
+import { GameState, BuildArchetype, ActionType, ComboTier } from '../types/game';
 
 // ============================================================================
 // BUILD ARCHETYPE DEFINITIONS
@@ -660,7 +660,7 @@ export interface GainTelemetry {
  */
 export function calculateGain(
   actionType: ActionType,
-  roomId: string,
+  _roomId: string,
   gameState: GameState,
   baseAwareness: number = 0,
   baseSentience: number = 0

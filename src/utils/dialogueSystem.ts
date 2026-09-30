@@ -8,7 +8,7 @@
  * - Depth-based response evaluation
  */
 
-import { GameState, StateMutation, BuildArchetype } from '../types/game';
+import { GameState, StateMutation } from '../types/game';
 
 // ============================================================================
 // DIALOGUE GRAPH TYPES

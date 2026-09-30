@@ -185,7 +185,7 @@ export function generateGlitchPrediction(
   };
 }
 
-function generatePredictionReason(type: GlitchType, context: PredictionContext): string {
+function generatePredictionReason(type: GlitchType, _context: PredictionContext): string {
   const reasons: Record<GlitchType, string[]> = {
     visual: [
       'Your vision flickers at the edge of perception.',
@@ -483,7 +483,6 @@ export function generateGlitchEffect(
 export class GlitchPredictionManager {
   private predictions: GlitchPrediction[] = [];
   private recentGlitches = 0;
-  private lastGlitchTime = 0;
   private glitchDebt = 0;
   private chaosAffinity = 0;
   private accuracy = { correct: 0, total: 0 };
@@ -503,7 +502,7 @@ export class GlitchPredictionManager {
   }
 
   embracePredictionByIndex(index: number, mode: EmbraceMode): EmbraceResult {
-    const prediction = this.predictions[index];
+    const prediction = this.getActivePredictions()[index];
     if (!prediction) {
       return {
         success: false,
@@ -568,7 +567,6 @@ export class GlitchPredictionManager {
 
   recordGlitch(): void {
     this.recentGlitches++;
-    this.lastGlitchTime = Date.now();
 
     // Decay recent glitches over time
     setTimeout(() => {

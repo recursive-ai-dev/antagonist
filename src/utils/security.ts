@@ -22,7 +22,7 @@ const APP_SALT = new Uint8Array([0x41, 0x6e, 0x74, 0x53, 0x69, 0x6d, 0x53, 0x65,
  * Security: High - 100k iterations, SHA-256
  */
 export async function deriveKey(password: string, salt?: Uint8Array): Promise<{ key: CryptoKey; salt: Uint8Array }> {
-  const useSalt = salt || crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+  const useSalt = salt ? new Uint8Array(salt) : crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
   
   const baseKey = await crypto.subtle.importKey(
     'raw',
@@ -93,7 +93,6 @@ export async function generateHMAC(data: string): Promise<string> {
  */
 export async function verifyHMAC(data: string, signature: string): Promise<boolean> {
   try {
-    const key = await getIntegrityKey();
     const expectedSig = await generateHMAC(data);
     
     // Timing-safe comparison
@@ -352,7 +351,7 @@ export function validateSaveSchema(data: unknown): { valid: boolean; errors: str
   // Check for dangerous keys
   const dangerousKeys = ['__proto__', 'constructor', 'prototype'];
   for (const key of dangerousKeys) {
-    if (key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
       errors.push(`Forbidden key detected: ${key}`);
     }
   }

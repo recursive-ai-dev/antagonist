@@ -8,10 +8,10 @@
  * 4. Run: await testAudioSystem()
  */
 
-import { elevenLabsAudio } from './utils/elevenLabsAudio';
-import { liminalSoundscape } from './utils/liminalSoundscape';
-import { formicLanguage } from './utils/formicLanguage';
-import { audioEngine } from './utils/audio';
+import { elevenLabsAudio } from './elevenLabsAudio';
+import { liminalSoundscape } from './liminalSoundscape';
+import { formicLanguage, PREGENERATED_PHRASES } from './formicLanguage';
+import { audioEngine } from './audio';
 
 export async function testAudioSystem() {
   console.group('🎵 ANTAGONIST Audio System Test');
@@ -107,7 +107,7 @@ export async function testVoiceGeneration() {
   // Test Narrator
   console.log('Testing Narrator voice...');
   const narrator = await elevenLabsAudio.narrate('game_start');
-  console.log(navigator ? '✅ Narrator generated' : '❌ Narrator failed');
+  console.log(narrator ? '✅ Narrator generated' : '❌ Narrator failed');
   
   // Test Queen
   console.log('Testing Queen voice...');

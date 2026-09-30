@@ -179,7 +179,7 @@ export class EncounterUIManager {
    * Transition to preparation phase
    */
   private transitionToPreparation(
-    encounter: Encounter,
+    _encounter: Encounter,
     gameState: GameState
   ): void {
     if (this.warningTimer) {

@@ -5,7 +5,7 @@
  * Visual glitches, screen tearing, and chromatic aberration.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/utils/cn';
 
@@ -23,7 +23,7 @@ export function GlitchOverlay({
   className
 }: GlitchOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationRef = useRef<number>();
+  const animationRef = useRef<number>(undefined);
   const timeRef = useRef(0);
 
   useEffect(() => {

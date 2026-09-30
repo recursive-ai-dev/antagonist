@@ -81,7 +81,7 @@ export interface GameState {
   lastSaveTime?: number;
   // Build system fields
   actionHistory: ActionEntry[];
-  traversalMode: 'walk' | 'crawl' | 'burrow';
+  traversalMode: TraversalMode;
   npcStates: Record<string, unknown>; // Serialized NPC states
   glitchPredictions: GlitchPrediction[];
   // Encounter system fields
@@ -93,7 +93,7 @@ export interface GameState {
   // Traversal Momentum System
   traversalMomentum: number; // 0-100
   traversalMomentumStreak: number; // Consecutive same-mode moves
-  traversalModeMastery: Record<'walk' | 'crawl' | 'burrow', number>; // XP per mode
+  traversalModeMastery: Record<TraversalMode, number>; // XP per mode
   lastTraversalModeChange: number; // Timestamp
   activeStanceBonus?: {
     type: 'speed' | 'stealth' | 'tunneling';
@@ -181,6 +181,8 @@ export interface ActionEntry {
 }
 
 export type ActionType = 'examine' | 'talk' | 'move' | 'think' | 'take' | 'listen' | 'smell';
+
+export type TraversalMode = 'walk' | 'crawl' | 'burrow';
 
 export type BuildArchetype = 'none' | 'observer' | 'connector' | 'explorer';
 
@@ -423,7 +425,7 @@ export type StateMutation =
   | { type: 'ENDING_SET'; ending: string }
   // Build system mutations
   | { type: 'BUILD_ACTION'; actionType: ActionType; roomId: string; awarenessDelta: number; sentienceDelta: number }
-  | { type: 'TRAVERSAL_MODE_CHANGE'; mode: 'walk' | 'crawl' | 'burrow' }
+  | { type: 'TRAVERSAL_MODE_CHANGE'; mode: TraversalMode }
   | { type: 'GLITCH_PREDICTION_ADD'; prediction: GlitchPrediction }
   | { type: 'NPC_STATE_UPDATE'; npcId: string; state: Record<string, unknown> }
   | { type: 'SET_PENDING_ENCOUNTER'; payload: { encounter: { id: string; type: string; description: string }; roomId: string } }
@@ -431,7 +433,7 @@ export type StateMutation =
   | { type: 'GLITCH_SUPPRESSION'; suppressed: boolean }
   // Progression system mutations
   | { type: 'MOMENTUM_CHANGE'; delta: number; streak: number }
-  | { type: 'MODE_MASTERY_XP'; mode: 'walk' | 'crawl' | 'burrow'; xp: number }
+  | { type: 'MODE_MASTERY_XP'; mode: TraversalMode; xp: number }
   | { type: 'STANCE_BONUS_ACTIVATE'; bonus: { type: 'speed' | 'stealth' | 'tunneling'; multiplier: number; expiresAt: number } }
   | { type: 'BUILD_XP_GRANT'; xp: number; leveledUp?: boolean; newLevel?: number }
   | { type: 'SKILL_NODE_UNLOCK'; archetype: BuildArchetype; nodeId: string }
@@ -443,7 +445,7 @@ export type StateMutation =
   | { type: 'PREDICTION_ACCURACY_UPDATE'; correct: boolean }
   | { type: 'ENCOUNTER_PREPARATION_START'; encounter: { id: string; type: string; description: string }; risk: 'cautious' | 'balanced' | 'aggressive' }
   | { type: 'ENCOUNTER_PREPARATION_RESOLVE'; progress: number; tension: number }
-  | { type: 'DIALOGUE_PROGRESS_UPDATE'; npcId: string; progress: { relationship: number; trustLevel: number; socraticProgress: number; emotionalState: string } };
+  | { type: 'DIALOGUE_PROGRESS_UPDATE'; payload: { npcId: string; progress: GameState['dialogueProgress'][string] } };
 
 export type GameEvent =
   | { type: 'STATE_CHANGED'; changes: StateMutation[]; timestamp: number; state?: GameState }

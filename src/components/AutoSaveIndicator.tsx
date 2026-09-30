@@ -10,10 +10,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Save, Check, AlertTriangle, HardDrive } from 'lucide-react';
+import { Save, Check, AlertTriangle, HardDrive, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { getStorageQuota, isStorageLow, isStorageFull } from '@/utils/saveSystem';
-import { useNotificationQueue, NotificationData, ERROR_TEMPLATES } from './NotificationToast';
+import { useNotificationQueue, ERROR_TEMPLATES } from './NotificationToast';
 
 // ============================================================================
 // TYPES

@@ -1,47 +1,53 @@
-import { useState, useEffect, useCallback, useRef, useReducer } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useGameEngine } from './hooks/useGameEngine';
-import { GameState, OutputLine, GameSettings, DEFAULT_SETTINGS, Achievement, GameEvent } from './types/game';
+import { GameSettings, DEFAULT_SETTINGS, EncounterResolution } from './types/game';
 import { HiveHeader, HiveFooter, HiveMenuPanel } from './components/hive/HiveMindLayout';
 import { TerminalOutput } from './components/TerminalOutput';
 import { CommandInput, type CommandInputRef } from './components/CommandInput';
 import { SettingsModal } from './components/SettingsModal';
-import { NotificationToast } from './components/NotificationToast';
+import { NotificationToast, NotificationData } from './components/NotificationToast';
 import { GameStateDisplay } from './components/GameStateDisplay';
 import { MasteryDisplay } from './components/MasteryDisplay';
 import { EncounterPreparation, EncounterResolutionDisplay } from './components/EncounterPreparation';
 import { Button } from './components/ui';
 import { MycelialBackground, GlitchOverlay } from './components/hive';
 import { audioEngine } from '@/utils/audio';
-import { saveGame, loadGame, saveSettings, loadSettings, hasSave, getStorageQuota, isStorageLow, getSaveSummary, exportSave } from '@/utils/saveSystem';
+import caveArt from '@/assets/art/cave.png';
+import { saveGame, loadGame, saveSettings, loadSettings, deleteSave, hasSave, getStorageQuota, isStorageLow, getSaveSummary, exportSave } from '@/utils/saveSystem';
 import { eventBus } from '@/utils/eventBus';
 import { achievementSystem } from '@/utils/achievementSystem';
 import { cn } from '@/utils/cn';
-import { validateCommand, sanitizeHTML, securityAudit } from '@/utils/security';
+import { validateCommand, securityAudit } from '@/utils/security';
 
 function App() {
-  const { gameState, processCommand, showIntro, updateSettings } = useGameEngine();
+  const { gameState, dispatch, processCommand, showIntro, updateSettings, loadState } = useGameEngine();
   const [hasStarted, setHasStarted] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMasteryOpen, setIsMasteryOpen] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const [notification, setNotification] = useState<Achievement | null>(null);
+  const [notification, setNotification] = useState<NotificationData | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const [audioInitError, setAudioInitError] = useState<string | null>(null);
   const [isAudioInitializing, setIsAudioInitializing] = useState(false);
-  const [isEncounterOpen, setIsEncounterOpen] = useState(false);
-  const [encounterResolution, setEncounterResolution] = useState<any | null>(null);
-  const outputRef = useRef<HTMLDivElement>(null);
+  const [encounterResolution, setEncounterResolution] = useState<EncounterResolution | null>(null);
   const commandInputRef = useRef<CommandInputRef>(null);
   const lastTickRef = useRef<number>(Date.now());
+  const settingsRef = useRef<GameSettings>(settings);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   // Load saved settings on mount
   useEffect(() => {
+    let cancelled = false;
     const init = async () => {
       const savedSettings = loadSettings();
+      if (cancelled) return;
       if (savedSettings) {
         setSettings(savedSettings);
         updateSettings(savedSettings);
@@ -52,28 +58,39 @@ function App() {
       setAudioInitError(null);
       try {
         await audioEngine.initialize(savedSettings || DEFAULT_SETTINGS, eventBus);
+        if (cancelled) return;
         setIsAudioInitializing(false);
         setIsMuted(audioEngine.isMuted());
       } catch (error) {
+        if (cancelled) return;
         console.error('[App] Audio initialization failed:', error);
         setIsAudioInitializing(false);
         setAudioInitError('Audio unavailable. The simulation will continue without sound.');
       }
-
-      // Initialize achievement system with notification callback
-      achievementSystem.setOnUnlock((achievement) => {
-        if (settings.notifications) {
-          setNotification(achievement);
-        }
-      });
-
-      // Check for saved game
-      const savedData = await loadGame();
-      if (savedData) {
-        console.log('[App] Save found and validated, ready to load on user request');
-      }
     };
     init();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Initialize achievement system with notification callback
+  useEffect(() => {
+    achievementSystem.setOnUnlock((achievement) => {
+      if (settingsRef.current.notifications) {
+        setNotification({
+          id: `achievement-${achievement.id}`,
+          title: achievement.name,
+          message: achievement.description,
+          severity: 'achievement',
+        });
+      }
+    });
+
+    return () => {
+      achievementSystem.setOnUnlock(() => {});
+    };
   }, []);
 
   // Apply font size setting
@@ -85,7 +102,9 @@ function App() {
       xlarge: 'text-2xl',
     };
 
-    document.documentElement.className = fontSizeClasses[settings.fontSize] || fontSizeClasses.medium;
+    const root = document.documentElement;
+    root.classList.remove(...Object.values(fontSizeClasses));
+    root.classList.add(fontSizeClasses[settings.fontSize] || fontSizeClasses.medium);
   }, [settings.fontSize]);
 
   // Apply high contrast mode
@@ -105,7 +124,12 @@ function App() {
       const now = Date.now();
       const delta = now - lastTickRef.current;
       lastTickRef.current = now;
-      
+
+      dispatch({
+        type: 'TICK',
+        payload: { delta, timestamp: now },
+      });
+
       // Publish tick event
       eventBus.publish({
         type: 'GAME_TICK',
@@ -114,22 +138,25 @@ function App() {
     }, 1000);
     
     return () => clearInterval(tickInterval);
-  }, [hasStarted]);
+  }, [hasStarted, dispatch]);
+
+  const handleSaveRef = useRef<() => Promise<void>>(async () => {});
 
   // Auto-save with debouncing
   useEffect(() => {
     if (!settings.autoSave || !hasStarted) return;
     
     const saveInterval = setInterval(() => {
-      handleSave();
+      handleSaveRef.current();
     }, 5 * 60 * 1000); // 5 minutes
     
     return () => clearInterval(saveInterval);
-  }, [settings.autoSave, gameState, settings, hasStarted]);
+  }, [settings.autoSave, hasStarted]);
 
   const handleStart = useCallback(() => {
     showIntro();
     setHasStarted(true);
+    lastTickRef.current = Date.now();
     audioEngine.resume();
     
     // Publish game start event
@@ -159,25 +186,13 @@ function App() {
     processCommand(sanitizedInput);
 
     // Publish command event for achievement tracking
-    eventBus.publish({
-      type: 'STATE_CHANGED',
-      changes: [],
-      timestamp: Date.now(),
-      state: gameState,
-    } as any);
-  }, [processCommand, gameState]);
+  }, [processCommand]);
 
   const handleDirectionalMove = useCallback((direction: string) => {
     processCommand(direction);
-    
+
     // Publish command event for achievement tracking
-    eventBus.publish({
-      type: 'STATE_CHANGED',
-      changes: [],
-      timestamp: Date.now(),
-      state: gameState,
-    } as any);
-  }, [processCommand, gameState]);
+  }, [processCommand]);
 
   const handleSave = useCallback(async () => {
     setIsSaving(true);
@@ -193,15 +208,12 @@ function App() {
         const summary = getSaveSummary();
         setNotification({
           id: 'save-notification',
-          name: 'Game Saved',
-          description: summary
+          title: 'Game Saved',
+          message: summary
             ? `Day ${summary.day} • ${summary.awareness}% AWR • ${summary.sentience}% SEN • ${summary.size}`
             : 'Progress saved to browser storage. Data persists across sessions.',
-          icon: '💾',
-          rarity: 'common',
-          unlocked: true,
-          category: 'special',
-        } as unknown as Achievement);
+          severity: 'success',
+        });
       } else if (!success) {
         // Show detailed error notification
         let errorDescription = 'An unexpected error occurred.';
@@ -215,13 +227,10 @@ function App() {
 
         setNotification({
           id: 'save-error-notification',
-          name: 'Save Failed',
-          description: errorDescription,
-          icon: '⚠️',
-          rarity: 'common',
-          unlocked: true,
-          category: 'special',
-        } as unknown as Achievement);
+          title: 'Save Failed',
+          message: errorDescription,
+          severity: 'error',
+        });
       }
     } catch (error) {
       console.error('[App] Save failed:', error);
@@ -229,44 +238,57 @@ function App() {
         const quota = getStorageQuota();
         setNotification({
           id: 'save-error-notification',
-          name: 'Save Error',
-          description: quota.percentage > 90
+          title: 'Save Error',
+          message: quota.percentage > 90
             ? `Storage full (${quota.percentage.toFixed(0)}%). Export save or clear browser data.`
             : error instanceof Error ? error.message : 'Unknown error occurred',
-          icon: '⚠️',
-          rarity: 'common',
-          unlocked: true,
-          category: 'special',
-        } as unknown as Achievement);
+          severity: 'error',
+        });
       }
     } finally {
       setIsSaving(false);
     }
   }, [gameState, settings]);
 
-  const handleLoad = useCallback(async () => {
+  useEffect(() => {
+    handleSaveRef.current = handleSave;
+  }, [handleSave]);
+
+  const handleLoad = useCallback(async (): Promise<boolean> => {
     const saved = await loadGame();
-    if (saved) {
-      setSettings(saved.settings);
-      updateSettings(saved.settings);
-      audioEngine.updateSettings(saved.settings);
-      
-      // Publish load event
-      eventBus.publish({
-        type: 'STATE_CHANGED',
-        changes: [],
-        timestamp: Date.now(),
-        state: saved.gameState as GameState,
-      } as any);
-      
+    if (!saved) {
+      if (settingsRef.current.notifications) {
+        setNotification({
+          id: 'load-error-notification',
+          title: 'Load Failed',
+          message: 'Could not load save file. The save may be corrupted or from an incompatible version.',
+          severity: 'error',
+        });
+      }
       securityAudit.log({
         action: 'LOAD_FROM_UI',
-        action_result: 'success',
-        risk_score: 0,
+        action_result: 'failure',
+        risk_score: 10,
         metadata: { timestamp: Date.now() }
       });
+      return false;
     }
-  }, [updateSettings]);
+
+    loadState(saved.gameState);
+    setSettings(saved.settings);
+    updateSettings(saved.settings);
+    audioEngine.updateSettings(saved.settings);
+
+    // Publish load event
+
+    securityAudit.log({
+      action: 'LOAD_FROM_UI',
+      action_result: 'success',
+      risk_score: 0,
+      metadata: { timestamp: Date.now() }
+    });
+    return true;
+  }, [loadState, updateSettings]);
 
   const handleSettingsSave = useCallback((newSettings: GameSettings) => {
     setSettings(newSettings);
@@ -316,26 +338,20 @@ function App() {
         if (settings.notifications) {
           setNotification({
             id: 'export-save-notification',
-            name: 'Save Exported',
-            description: 'Save file downloaded. Store it safely for backup or transfer.',
-            icon: '📦',
-            rarity: 'common',
-            unlocked: true,
-            category: 'special',
-          } as unknown as Achievement);
+            title: 'Save Exported',
+            message: 'Save file downloaded. Store it safely for backup or transfer.',
+            severity: 'success',
+          });
         }
       } else {
         // No save to export
         if (settings.notifications) {
           setNotification({
             id: 'export-save-error',
-            name: 'No Save Found',
-            description: 'Save your game first, then export.',
-            icon: '⚠️',
-            rarity: 'common',
-            unlocked: true,
-            category: 'special',
-          } as unknown as Achievement);
+            title: 'No Save Found',
+            message: 'Save your game first, then export.',
+            severity: 'error',
+          });
         }
       }
     } catch (error) {
@@ -343,27 +359,19 @@ function App() {
       if (settings.notifications) {
         setNotification({
           id: 'export-save-error',
-          name: 'Export Failed',
-          description: error instanceof Error ? error.message : 'Failed to export save',
-          icon: '⚠️',
-          rarity: 'common',
-          unlocked: true,
-          category: 'special',
-        } as unknown as Achievement);
+          title: 'Export Failed',
+          message: error instanceof Error ? error.message : 'Failed to export save',
+          severity: 'error',
+        });
       }
     }
   }, [settings]);
 
   const handleNewGame = useCallback(() => {
     if (confirm('Are you sure you want to start a new game? Your current progress will be lost.')) {
-      localStorage.removeItem('ant-sim-save-v1');
+      deleteSave();
       window.location.reload();
     }
-  }, []);
-
-  const handleShowMastery = useCallback(() => {
-    setIsMenuOpen(false);
-    setIsMasteryOpen(true);
   }, []);
 
   const handleEncounterRiskSelect = useCallback((risk: 'cautious' | 'balanced' | 'aggressive') => {
@@ -385,7 +393,7 @@ function App() {
     console.log('[App] Encounter cancelled - player must choose or retreat');
   }, []);
 
-  const dismissNotification = useCallback(() => {
+  const dismissNotification = useCallback((_id: string) => {
     setNotification(null);
   }, []);
 
@@ -482,7 +490,12 @@ function App() {
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
         onSave={handleSave}
-        onLoad={handleLoad}
+        onLoad={async () => {
+          const loaded = await handleLoad();
+          if (loaded) {
+            setIsMenuOpen(false);
+          }
+        }}
         onNewGame={handleNewGame}
         onExportSave={handleExportSave}
         hasSave={hasSave()}
@@ -530,7 +543,7 @@ function App() {
       )}
 
       {/* Encounter Preparation UI */}
-      {gameState.currentEncounter && (
+      {gameState.currentEncounter && gameState.currentEncounter.encounter && (
         <EncounterPreparation
           encounter={gameState.currentEncounter.encounter}
           isOpen={gameState.currentEncounter.active}
@@ -555,7 +568,8 @@ function App() {
       {/* Notification Toast */}
       {notification && settings.notifications && (
         <NotificationToast
-          achievement={notification}
+          key={notification.id}
+          notification={notification}
           onDismiss={dismissNotification}
         />
       )}
@@ -577,6 +591,13 @@ function App() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
             >
+              <img
+                src={caveArt}
+                alt=""
+                aria-hidden="true"
+                className="cave-art mx-auto mb-5 w-20 h-20 opacity-80"
+                style={{ imageRendering: 'pixelated' }}
+              />
               <h1 className="text-4xl font-bold text-[var(--fungus-glow)] mb-3 font-rajdhani tracking-wider">
                 ANTAGONIST
               </h1>
@@ -590,12 +611,17 @@ function App() {
                 Begin Simulation
               </Button>
 
+              {/* Check for saved game */}
               {hasSave() && (
                 <div className="mt-4">
                   <Button
                     onClick={async () => {
-                      await handleLoad();
-                      handleStart();
+                      const loaded = await handleLoad();
+                      if (loaded) {
+                        setHasStarted(true);
+                        lastTickRef.current = Date.now();
+                        audioEngine.resume();
+                      }
                     }}
                     variant="secondary"
                     size="lg"

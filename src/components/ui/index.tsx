@@ -1,4 +1,4 @@
-import { motion, AnimatePresence, Variants } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { useReducedMotion, useAccessibleTooltip, useFocusTrap } from '@/hooks/useAccessibility';
@@ -12,16 +12,8 @@ interface ModalProps {
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
   showClose?: boolean;
-  initialFocusRef?: React.RefObject<HTMLElement>;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
 }
-
-const sizeClasses = {
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-xl',
-  full: 'max-w-[90vw] max-h-[90vh]',
-};
 
 export function Modal({
   isOpen,
@@ -120,7 +112,6 @@ export function Modal({
                   )}
                   {showClose && (
                     <button
-                      ref={initialFocusRef}
                       onClick={onClose}
                       className="p-1 rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--clay-orange)] focus-visible:ring-offset-[var(--soil-deep)]"
                       style={{ '--tw-ring-offset-width': '2px' } as React.CSSProperties}
@@ -184,8 +175,6 @@ export function Button({
   'aria-haspopup': ariaHasPopup,
   'aria-describedby': ariaDescribedBy,
 }: ButtonProps) {
-  const prefersReducedMotion = useReducedMotion();
-
   const variantClasses = {
     primary: 'chitin-button',
     secondary: 'chitin-button opacity-80',
@@ -343,7 +332,6 @@ export function Card({
   className, 
   hover = true, 
   onClick,
-  variant = 'default',
   'aria-label': ariaLabel
 }: CardProps) {
   const isInteractive = !!onClick;
@@ -437,7 +425,7 @@ export function Tooltip({ content, children, side = 'top', disabled }: TooltipPr
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: 'default' | 'success' | 'warning' | 'error' | 'rare' | 'epic' | 'legendary';
+  variant?: 'default' | 'success' | 'warning' | 'error' | 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
   size?: 'sm' | 'md';
   icon?: React.ReactNode;
   'aria-label'?: string;
@@ -449,6 +437,8 @@ export function Badge({ children, variant = 'default', size = 'sm', icon, 'aria-
     success: 'bg-[var(--success)]/20 text-[var(--success)]',
     warning: 'bg-[var(--warning)]/20 text-[var(--warning)]',
     error: 'bg-[var(--error)]/20 text-[var(--error)]',
+    common: 'bg-[var(--rarity-common)]/20 text-[var(--rarity-common)]',
+    uncommon: 'bg-[var(--rarity-uncommon)]/20 text-[var(--rarity-uncommon)]',
     rare: 'bg-[var(--rarity-rare)]/20 text-[var(--rarity-rare)]',
     epic: 'bg-[var(--rarity-epic)]/20 text-[var(--rarity-epic)]',
     legendary: 'bg-[var(--rarity-legendary)]/20 text-[var(--rarity-legendary)]',
@@ -480,13 +470,33 @@ interface ScrollPanelProps {
   className?: string;
   autoScroll?: boolean;
   ref?: React.Ref<HTMLDivElement>;
+  role?: React.AriaRole;
+  'aria-label'?: string;
+  'aria-live'?: React.AriaAttributes['aria-live'];
+  'aria-atomic'?: React.AriaAttributes['aria-atomic'];
+  'aria-relevant'?: React.AriaAttributes['aria-relevant'];
 }
 
-export function ScrollPanel({ children, className, autoScroll = false, ref }: ScrollPanelProps) {
+export function ScrollPanel({
+  children,
+  className,
+  autoScroll = false,
+  ref,
+  role,
+  'aria-label': ariaLabel,
+  'aria-live': ariaLive,
+  'aria-atomic': ariaAtomic,
+  'aria-relevant': ariaRelevant,
+}: ScrollPanelProps) {
   return (
     <div
       ref={ref}
       data-auto-scroll={autoScroll}
+      role={role}
+      aria-label={ariaLabel}
+      aria-live={ariaLive}
+      aria-atomic={ariaAtomic}
+      aria-relevant={ariaRelevant}
       className={cn(
         'scrollable-panel overflow-y-auto',
         className

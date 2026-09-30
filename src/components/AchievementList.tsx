@@ -9,21 +9,18 @@
  * - Export completion status
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
   Trophy,
   Star,
   Lock,
   Unlock,
-  Filter,
-  SortAsc,
   Download,
-  X,
   Search,
   ChevronDown
 } from 'lucide-react';
-import { Achievement, ACHIEVEMENTS } from '../types/game';
+import { Achievement } from '../types/game';
 import { Modal, Button, Badge, ProgressBar } from './ui';
 import { cn } from '@/utils/cn';
 import { cardVariants } from '@/utils/motionPresets';
@@ -105,8 +102,7 @@ interface AchievementCardProps {
 function AchievementCard({ achievement, showProgress }: AchievementCardProps) {
   const rarityConfig = RARITY_CONFIG[achievement.rarity];
   const isUnlocked = achievement.unlocked;
-  const hasProgress = achievement.progress !== undefined && achievement.maxProgress !== undefined;
-  const progressPercent = hasProgress ? (achievement.progress / achievement.maxProgress) * 100 : 0;
+  const hasProgress = achievement.progress !== undefined && achievement.maxProgress !== undefined && achievement.maxProgress > 0;
 
   return (
     <motion.div
@@ -169,8 +165,8 @@ function AchievementCard({ achievement, showProgress }: AchievementCardProps) {
           {hasProgress && !isUnlocked && showProgress && (
             <div className="mt-3">
               <ProgressBar
-                value={achievement.progress}
-                max={achievement.maxProgress}
+                value={achievement.progress ?? 0}
+                max={achievement.maxProgress ?? 1}
                 variant="default"
                 showValue
                 size="sm"

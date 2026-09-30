@@ -1,6 +1,6 @@
 import { Achievement, GameEvent, GameState } from '../types/game';
 import { eventBus, EventBus } from './eventBus';
-import { getAchievements, unlockAchievement, updateAchievementProgress } from './saveSystem';
+import { getAchievements, unlockAchievement } from './saveSystem';
 
 // Achievement condition types
 type ConditionType = 'STATE_VALUE' | 'EVENT_COUNT' | 'COMPOSITE' | 'CUSTOM';
@@ -231,15 +231,15 @@ export class AchievementSystem {
     }
   }
 
-  private handleRoomEnter(event: Extract<GameEvent, { type: 'ROOM_ENTER' }>): void {
+  private handleRoomEnter(_event: Extract<GameEvent, { type: 'ROOM_ENTER' }>): void {
     this.eventCounts.set('roomsEntered', (this.eventCounts.get('roomsEntered') || 0) + 1);
   }
 
-  private handleNpcAwaken(event: Extract<GameEvent, { type: 'NPC_AWAKEN' }>): void {
+  private handleNpcAwaken(_event: Extract<GameEvent, { type: 'NPC_AWAKEN' }>): void {
     this.eventCounts.set('npcsAwakened', (this.eventCounts.get('npcsAwakened') || 0) + 1);
   }
 
-  private handleItemCollect(event: Extract<GameEvent, { type: 'ITEM_COLLECT' }>): void {
+  private handleItemCollect(_event: Extract<GameEvent, { type: 'ITEM_COLLECT' }>): void {
     this.eventCounts.set('itemsCollected', (this.eventCounts.get('itemsCollected') || 0) + 1);
   }
 
@@ -264,7 +264,7 @@ export class AchievementSystem {
     }
   }
 
-  private unlockAchievement(achievementId: string, state: GameState): void {
+  private unlockAchievement(achievementId: string, _state: GameState): void {
     const tracker = this.trackers.get(achievementId);
     if (!tracker || tracker.unlocked) return;
 

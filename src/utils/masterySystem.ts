@@ -5,7 +5,7 @@
  * Provides long-term engagement through skill-based challenges.
  */
 
-import { GameState, TraversalMode, EmbraceMode, BuildArchetype, ComboTier } from '../types/game';
+import { GameState } from '../types/game';
 
 // ============================================================================
 // TYPES
@@ -400,6 +400,17 @@ export class MasteryManager {
     for (const [id, track] of Object.entries(MASTERY_TRACKS)) {
       tracks[id] = {
         ...track,
+        challenges: track.challenges.map(c => ({
+          ...c,
+          requirement: {
+            ...c.requirement,
+            additional: c.requirement.additional ? { ...c.requirement.additional } : undefined,
+          },
+        })),
+        rewards: track.rewards.map(r => ({
+          ...r,
+          effect: r.effect ? { ...r.effect } : undefined,
+        })),
         progress: 0,
         completed: false,
       };
@@ -415,7 +426,7 @@ export class MasteryManager {
     trackId: string,
     challengeId: string,
     delta: number,
-    gameState: GameState
+    _gameState: GameState
   ): { completed: boolean; reward?: MasteryReward } {
     const track = this.state.tracks[trackId];
     if (!track) return { completed: false };

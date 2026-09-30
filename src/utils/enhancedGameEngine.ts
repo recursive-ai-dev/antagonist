@@ -15,8 +15,8 @@ import { flowStateManager, applyFlowMultiplier } from '../utils/flowStateSystem'
 import { telemetryManager } from '../utils/telemetry';
 import { masteryManager } from '../utils/masterySystem';
 import { feedbackEngine, feedbackValidator } from '../utils/feedbackEngine';
-import { inputBuffer, chainDetector } from '../utils/inputBuffer';
-import { encounterUIManager, calculateEncounterResolution } from '../utils/enhancedEncounterSystem';
+import { inputBuffer } from '../utils/inputBuffer';
+import { calculateEncounterResolution } from '../utils/enhancedEncounterSystem';
 import { generateSecureId } from '../utils/security';
 
 // ============================================================================
@@ -50,7 +50,7 @@ export interface EnhancedActionResult {
 export function processEnhancedAction(
   context: EnhancedActionContext
 ): EnhancedActionResult {
-  const { actionType, roomId, timestamp, baseAwareness, baseSentience, gameState } = context;
+  const { actionType, baseAwareness, gameState } = context;
   const mutations: StateMutation[] = [];
   const feedback: string[] = [];
   const masteryUpdates: Array<{ track: string; challenge: string; delta: number }> = [];
@@ -64,9 +64,7 @@ export function processEnhancedAction(
   });
 
   // 2. Apply flow multiplier to gains
-  const flowMultiplier = flowResult.gainMultiplier;
   const finalAwareness = applyFlowMultiplier(baseAwareness, flowResult.flow.state);
-  const finalSentience = applyFlowMultiplier(baseSentience, flowResult.flow.state);
 
   // 3. Generate feedback
   const feedbackResult = feedbackEngine.generateFeedback('examine', gameState, {
@@ -160,7 +158,7 @@ export interface EnhancedTraversalResult {
 export function processEnhancedTraversal(
   context: EnhancedTraversalContext
 ): EnhancedTraversalResult {
-  const { mode, fromRoom, toRoom, gameState } = context;
+  const { mode, gameState } = context;
   const masteryUpdates: Array<{ track: string; challenge: string; delta: number }> = [];
 
   // 1. Update flow state for movement

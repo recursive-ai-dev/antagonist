@@ -40,8 +40,6 @@ export function PheromoneTrail({
 
     // Only add new trail if command changed
     if (lastCommand !== prevCommand) {
-      const rect = containerRef.current?.getBoundingClientRect();
-      
       setTrails(prev => {
         const newTrail: Trail = {
           id: trailIdRef.current++,
@@ -125,8 +123,8 @@ interface PheromoneLinkProps {
 }
 
 export function PheromoneLink({
-  from,
-  to,
+  from: _from,
+  to: _to,
   strength = 1,
   animated = true
 }: PheromoneLinkProps) {

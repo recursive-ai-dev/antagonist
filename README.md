@@ -58,7 +58,7 @@ git clone https://github.com/recursive-ai-dev/antagonist.git
 cd antagonist
 
 # Install dependencies
-npm install
+npm ci
 
 # Start development server
 npm run dev
@@ -72,7 +72,7 @@ The game includes pre-generated audio files. To regenerate with your own ElevenL
 cp .env.example .env.local
 
 # Add your API key to .env.local
-echo "VITE_ELEVENLABS_API_KEY=your_key_here" >> .env.local
+echo "ELEVENLABS_API_KEY=your_key_here" >> .env.local
 
 # Generate all audio files
 npm run generate-audio
@@ -149,7 +149,7 @@ antagonist/
 
 ```bash
 # Install dependencies
-npm install
+npm ci
 
 # Create production build (single HTML file)
 npm run build
@@ -158,7 +158,19 @@ npm run build
 npm run preview
 ```
 
-The build output is a single `index.html` file in the `dist/` directory, perfect for itch.io upload.
+The build output is a single-file `index.html` plus an `audio/` directory, both inside `dist/`. Deploy the entire `dist/` directory — `index.html` alone will be missing the audio files.
+
+### In-Game Art
+
+The soil, moss, and cave textures in `src/assets/art/` are generated with the
+[shed-dev-sprites](https://github.com/recursive-ai-dev/shed-dev-sprites) sprite generator
+(Apache-2.0). They are deterministic — the seeds and pixel hashes are recorded
+in `src/assets/art/manifest.json`. To regenerate from a local checkout of the
+generator:
+
+```bash
+python3 scripts/generate-art.py
+```
 
 ## 🎵 Audio Credits
 

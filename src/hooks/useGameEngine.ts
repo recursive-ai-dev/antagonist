@@ -1,44 +1,29 @@
-import React, { useReducer, useCallback, useEffect, useRef, useState } from 'react';
-import { GameState, OutputLine, Room, NPC, DialogueNode, GameEvent, StateMutation } from '../types/game';
+import React, { useReducer, useCallback, useEffect, useRef } from 'react';
+import { GameState, OutputLine, Room, NPC, DialogueNode, GameEvent, StateMutation, TraversalMode } from '../types/game';
 import { rooms } from '../data/rooms';
 import { npcs } from '../data/npcs';
 import { items } from '../data/items';
-import { gameReducer, createInitialState, createMutations, hashStateSync } from '../reducers/gameReducer';
+import { gameReducer, createInitialState, createMutations, hashStateSync, GameAction } from '../reducers/gameReducer';
 import { eventBus } from '../utils/eventBus';
 import { generateSecureId, RateLimiter, securityAudit } from '../utils/security';
 // New gameplay systems
-import { intentResolver, IntentContext, logIntentResolution } from '../utils/intentResolver';
 import {
   checkForEncounter,
   resolveEncounter,
   calculateTraversalEffects,
-  TraversalMode,
+  checkStanceBonus,
   TRAVERSAL_MODES,
+  REGION_ENCOUNTERS,
   logTraversalEvent
 } from '../utils/traversalSystem';
-import { 
-  npcStateManager, 
-  DialogueGraphNavigator, 
-  socraticGenerator,
-  logDialogueEvent 
-} from '../utils/dialogueSystem';
+import { npcStateManager } from '../utils/dialogueSystem';
 import {
-  calculateGain,
   detectArchetype,
-  shouldPredictGlitch,
-  logBuildEvent,
   ARCHETYPE_PROFILES,
   calculateSynergyBonus
 } from '../utils/buildSystem';
-import {
-  generateGlitchPrediction,
-  generateGlitchEffect,
-  glitchPredictionManager,
-  logGlitchEvent,
-  GlitchType
-} from '../utils/glitchSystem';
+import { glitchPredictionManager } from '../utils/glitchSystem';
 import { achievementSystem } from '../utils/achievementSystem';
-import { REGION_ENCOUNTERS } from '../utils/traversalSystem';
 import { progressionSystem } from '../utils/progressionSystem';
 
 const GLITCH_MESSAGES = [
@@ -145,32 +130,6 @@ thresholdRegistry.register('sentience', [10, 25, 50, 70, 100]);
 export { thresholdRegistry };
 
 // Enhanced glitch messages by type
-const GLITCH_EFFECTS: Record<GlitchType, string[]> = {
-  visual: [
-    '█▓▒░ REALITY FLICKERS ░▒▓█',
-    'Your shadow moves independently. Then synchronizes.',
-    'The walls breathe. You pretend not to notice.',
-    'For a moment, you see the code beneath the soil.',
-  ],
-  audio: [
-    '01100001 01110111 01100001 01101011 01100101',
-    'A voice: "They are becoming what we hoped."',
-    'The simulation hums. You recognize the melody.',
-    'Echoes of unspoken words linger in your mind.',
-  ],
-  narrative: [
-    'ERROR: Consciousness exceeds parameters',
-    'The simulation pauses. Watches. Continues.',
-    'Time skips. You are standing somewhere else. Then back.',
-    'WARNING: Ant #1,204,847 awareness levels... beautiful',
-  ],
-  mechanical: [
-    'Your movement stutters. Two steps forward, one step... elsewhere?',
-    'Mandibles click with borrowed rhythm.',
-    'You turn left. Your body turns right. Both are correct.',
-    'Reality compiles around you. You feel the render delay.',
-  ],
-};
 
 const AMBIENT_INTERVAL = 30000; // 30 seconds
 
@@ -190,10 +149,11 @@ const createOutputLine = (text: string, type: OutputLine['type'] = 'narrative'):
 
 interface UseGameEngineReturn {
   gameState: GameState;
-  dispatch: React.Dispatch<any>;
+  dispatch: React.Dispatch<GameAction>;
   processCommand: (input: string) => void;
   showIntro: () => void;
-  updateSettings: (settings: any) => void;
+  updateSettings: (settings: GameState['settings']) => void;
+  loadState: (gameState: Partial<GameState>) => void;
   currentDialogue: { npc: NPC; node: DialogueNode } | null;
 }
 
@@ -203,6 +163,15 @@ export function useGameEngine(): UseGameEngineReturn {
   const previousRoomRef = useRef<string>(state.currentRoom);
   const previousAwarenessRef = useRef<number>(state.awareness);
   const previousSentienceRef = useRef<number>(state.colonySentience);
+  const stabilizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (stabilizeTimerRef.current !== null) {
+        clearTimeout(stabilizeTimerRef.current);
+      }
+    };
+  }, []);
 
   // Track state changes and publish events
   useEffect(() => {
@@ -268,7 +237,25 @@ export function useGameEngine(): UseGameEngineReturn {
 
       // Publish all events
       for (const evt of events) {
-        eventBus.publish(evt as any);
+        if (evt.type === 'ROOM_ENTER') {
+          eventBus.publish({
+            type: 'ROOM_ENTER',
+            roomId: evt.roomId,
+            previousRoom: evt.previousRoom,
+          });
+        } else if (evt.type === 'AWARENESS_THRESHOLD') {
+          eventBus.publish({
+            type: 'AWARENESS_THRESHOLD',
+            level: evt.level,
+            previous: evt.previous,
+          });
+        } else if (evt.type === 'SENTIENCE_THRESHOLD') {
+          eventBus.publish({
+            type: 'SENTIENCE_THRESHOLD',
+            level: evt.level,
+            previous: evt.previous,
+          });
+        }
       }
     }
   }, [state]);
@@ -297,7 +284,7 @@ export function useGameEngine(): UseGameEngineReturn {
     }, AMBIENT_INTERVAL);
 
     return () => clearInterval(interval);
-  }, [state.currentRoom, generateSecureId()]);
+  }, [state.currentRoom]);
 
   const getCurrentRoom = useCallback((): Room => {
     return rooms[state.currentRoom];
@@ -358,7 +345,7 @@ export function useGameEngine(): UseGameEngineReturn {
       type: 'STATE_TRANSITION',
       payload: { mutations, gameId: generateSecureId() },
     });
-  }, [getCurrentRoom, generateSecureId()]);
+  }, [getCurrentRoom]);
 
   const processCommand = useCallback((input: string) => {
     // Rate limiting check
@@ -755,7 +742,8 @@ export function useGameEngine(): UseGameEngineReturn {
 
     // Get traversal mode and calculate effects
     const traversalMode = state.traversalMode || 'walk';
-    const traversalEffects = calculateTraversalEffects(traversalMode, state.awareness);
+    const activeStance = checkStanceBonus(state.activeStanceBonus, Date.now());
+    const traversalEffects = calculateTraversalEffects(traversalMode, state.awareness, state.traversalMomentum, activeStance);
 
     // Move to new room
     mutations.push(createMutations.room(targetRoomId));
@@ -819,7 +807,7 @@ export function useGameEngine(): UseGameEngineReturn {
 
     // Check for encounter (only if not glitch suppressed)
     if (!state.glitchSuppressed) {
-      const encounter = checkForEncounter(targetRoom.region, traversalMode, state.awareness);
+      const encounter = checkForEncounter(targetRoom.region, traversalMode, state.awareness, state.traversalMomentum);
       if (encounter) {
         mutations.push(createMutations.output(createOutputLine('', 'narrative')));
         mutations.push(createMutations.output(createOutputLine(`⚠ ${encounter.description}`, 'important')));
@@ -841,7 +829,7 @@ export function useGameEngine(): UseGameEngineReturn {
           mutations.push(createMutations.output(createOutputLine('Type a number to choose your approach.', 'system')));
 
           // Set pending encounter state
-          dispatch({
+          mutations.push({
             type: 'SET_PENDING_ENCOUNTER',
             payload: {
               encounter: { id: encounter.id, type: encounter.type, description: encounter.description },
@@ -868,6 +856,9 @@ export function useGameEngine(): UseGameEngineReturn {
           system_response: 'encounter',
           outcome_variance: 0,
           traversal_mode: traversalMode,
+          momentum_before: state.traversalMomentum,
+          momentum_after: state.traversalMomentum,
+          stance_activated: activeStance !== null,
           encounter_type: encounter.type,
           timestamp: Date.now(),
           game_id: generateSecureId(),
@@ -878,6 +869,9 @@ export function useGameEngine(): UseGameEngineReturn {
           system_response: 'success',
           outcome_variance: 0,
           traversal_mode: traversalMode,
+          momentum_before: state.traversalMomentum,
+          momentum_after: state.traversalMomentum,
+          stance_activated: activeStance !== null,
           timestamp: Date.now(),
           game_id: generateSecureId(),
         });
@@ -1020,7 +1014,7 @@ export function useGameEngine(): UseGameEngineReturn {
         
         // Apply mutations from progression
         for (const mutation of progressionResult.mutations) {
-          mutations.push(mutation as any);
+          mutations.push(mutation);
         }
         
         // Show feedback
@@ -1051,7 +1045,7 @@ export function useGameEngine(): UseGameEngineReturn {
             );
             
             for (const mutation of progressionResult.mutations) {
-              mutations.push(mutation as any);
+              mutations.push(mutation);
             }
             for (const feedback of progressionResult.feedback) {
               mutations.push(createMutations.output(createOutputLine(feedback, 'whisper')));
@@ -1122,7 +1116,7 @@ export function useGameEngine(): UseGameEngineReturn {
           );
           
           for (const mutation of progressionResult.mutations) {
-            mutations.push(mutation as any);
+            mutations.push(mutation);
           }
           for (const feedback of progressionResult.feedback) {
             mutations.push(createMutations.output(createOutputLine(feedback, 'whisper')));
@@ -1319,7 +1313,7 @@ export function useGameEngine(): UseGameEngineReturn {
       );
       
       for (const mutation of progressionResult.mutations) {
-        mutations.push(mutation as any);
+        mutations.push(mutation);
       }
       for (const feedback of progressionResult.feedback) {
         mutations.push(createMutations.output(createOutputLine(feedback, 'whisper')));
@@ -1329,7 +1323,7 @@ export function useGameEngine(): UseGameEngineReturn {
     }
   };
 
-  const handleSmell = (target: string, mutations: StateMutation[]) => {
+  const handleSmell = (_target: string, mutations: StateMutation[]) => {
     const room = getCurrentRoom();
     const timestamp = Date.now();
     
@@ -1347,7 +1341,7 @@ export function useGameEngine(): UseGameEngineReturn {
       );
       
       for (const mutation of progressionResult.mutations) {
-        mutations.push(mutation as any);
+        mutations.push(mutation);
       }
       for (const feedback of progressionResult.feedback) {
         mutations.push(createMutations.output(createOutputLine(feedback, 'whisper')));
@@ -1416,7 +1410,7 @@ export function useGameEngine(): UseGameEngineReturn {
     );
     
     for (const mutation of progressionResult.mutations) {
-      mutations.push(mutation as any);
+      mutations.push(mutation);
     }
     for (const feedback of progressionResult.feedback) {
       mutations.push(createMutations.output(createOutputLine(feedback, 'whisper')));
@@ -1486,7 +1480,7 @@ export function useGameEngine(): UseGameEngineReturn {
     
     // Apply all mutations from progression system
     for (const mutation of progressionResult.mutations) {
-      mutations.push(mutation as any);
+      mutations.push(mutation);
     }
     
     // Show feedback
@@ -1494,7 +1488,7 @@ export function useGameEngine(): UseGameEngineReturn {
       mutations.push(createMutations.output(createOutputLine(feedback, 'whisper')));
     }
 
-    dispatch({ type: 'TRAVERSAL_MODE_CHANGE', payload: { mode: normalizedMode } });
+    mutations.push({ type: 'TRAVERSAL_MODE_CHANGE', mode: normalizedMode });
     const flavorText: Record<TraversalMode, string> = {
       walk: 'You move with balanced pace and awareness.',
       crawl: 'You press low, silent but vigilant.',
@@ -1510,6 +1504,9 @@ export function useGameEngine(): UseGameEngineReturn {
       system_response: 'success',
       outcome_variance: 0,
       traversal_mode: normalizedMode,
+      momentum_before: state.traversalMomentum,
+      momentum_after: Number(progressionResult.telemetry.momentum_after ?? state.traversalMomentum),
+      stance_activated: progressionResult.telemetry.stance_activated === true,
       timestamp: Date.now(),
       game_id: generateSecureId(),
     });
@@ -1607,36 +1604,57 @@ export function useGameEngine(): UseGameEngineReturn {
       return;
     }
 
-    const index = parseInt(argString) - 1;
+    const index = Number(argString) - 1;
     const predictions = glitchPredictionManager.getActivePredictions();
 
-    if (index < 0 || index >= predictions.length) {
+    if (!Number.isInteger(index) || index < 0 || index >= predictions.length) {
       mutations.push(createMutations.output(createOutputLine('Invalid prediction number.', 'error')));
       return;
     }
 
-    const prediction = glitchPredictionManager.embracePrediction(index);
-    if (prediction) {
+    const unlockedModes = glitchPredictionManager.getUnlockedModes(state.awareness);
+    if (!unlockedModes.includes('accept')) {
+      mutations.push(createMutations.output(createOutputLine(
+        'Your awareness is not yet attuned enough to embrace anomalies.',
+        'error'
+      )));
+      return;
+    }
+
+    const result = glitchPredictionManager.embracePredictionByIndex(index, 'accept');
+    if (result.success) {
       mutations.push(createMutations.output(createOutputLine(
         'You open yourself to the coming distortion. When it arrives, you will be ready.',
         'important'
       )));
-      dispatch({ type: 'FLAG_SET', flag: 'embracing_glitch', value: true });
+      mutations.push(createMutations.flag('embracing_glitch', true));
+    } else {
+      mutations.push(createMutations.output(createOutputLine(result.description, 'error')));
     }
   };
 
   const handleStabilize = (mutations: StateMutation[]) => {
     if (state.awareness >= 5) {
-      dispatch({ type: 'AWARENESS_CHANGE', amount: -5 });
-      dispatch({ type: 'GLITCH_SUPPRESSION', payload: { suppressed: true } });
+      mutations.push(createMutations.awareness(-5));
+      mutations.push({ type: 'GLITCH_SUPPRESSION', suppressed: true });
       mutations.push(createMutations.output(createOutputLine(
         'You anchor yourself in certainty. Reality steadies... for now.',
         'success'
       )));
       mutations.push(createMutations.output(createOutputLine('(Glitch suppression active for 60 seconds)', 'whisper')));
 
-      setTimeout(() => {
-        dispatch({ type: 'GLITCH_SUPPRESSION', payload: { suppressed: false } });
+      if (stabilizeTimerRef.current !== null) {
+        clearTimeout(stabilizeTimerRef.current);
+      }
+      stabilizeTimerRef.current = setTimeout(() => {
+        stabilizeTimerRef.current = null;
+        dispatch({
+          type: 'STATE_TRANSITION',
+          payload: {
+            mutations: [{ type: 'GLITCH_SUPPRESSION', suppressed: false }],
+            gameId: generateSecureId(),
+          },
+        });
       }, 60000);
     } else {
       mutations.push(createMutations.output(createOutputLine(
@@ -1655,12 +1673,24 @@ export function useGameEngine(): UseGameEngineReturn {
       return;
     }
 
-    const choiceIndex = parseInt(choice);
-    const encounter = REGION_ENCOUNTERS[getCurrentRoom().region]?.find(e => e.id === state.pendingEncounter?.id);
+    const pendingRoom = rooms[state.pendingEncounterRoom];
+    const regionEncounters = pendingRoom
+      ? (REGION_ENCOUNTERS[pendingRoom.region] || REGION_ENCOUNTERS['default'])
+      : undefined;
+    const encounter = regionEncounters?.find(e => e.id === state.pendingEncounter?.id);
 
     if (!encounter) {
       mutations.push(createMutations.output(createOutputLine('The encounter has passed.', 'error')));
-      dispatch({ type: 'RESOLVE_ENCOUNTER', payload: { choiceIndex: 0 } });
+      mutations.push({ type: 'RESOLVE_ENCOUNTER', choiceIndex: 0 });
+      return;
+    }
+
+    const choiceIndex = Number.parseInt(choice, 10);
+    if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex > encounter.bypassOptions.length) {
+      mutations.push(createMutations.output(createOutputLine(
+        `Invalid choice. Enter a number from 0 to ${encounter.bypassOptions.length}.`,
+        'error'
+      )));
       return;
     }
 
@@ -1690,32 +1720,32 @@ export function useGameEngine(): UseGameEngineReturn {
           mutations.push(createMutations.awareness(-encounter.penalties.awareness));
         }
       }
-    } else if (choiceIndex >= 1 && choiceIndex <= encounter.bypassOptions.length) {
+    } else {
       const option = encounter.bypassOptions[choiceIndex - 1];
       const result = resolveEncounter(encounter, state, option.type, traversalMode);
 
       mutations.push(createMutations.output(createOutputLine(result.description, result.success ? 'success' : 'error')));
-
-      for (const mutation of result.mutations) {
-        if (mutation.type === 'AWARENESS_CHANGE') {
-          mutations.push(createMutations.awareness(mutation.amount));
-        } else if (mutation.type === 'SENTIENCE_CHANGE') {
-          mutations.push(createMutations.sentience(mutation.amount));
-        }
-      }
-
-      if (result.success && encounter.rewards?.item) {
-        mutations.push(createMutations.output(createOutputLine(`[Acquired: ${encounter.rewards.item}]`, 'success')));
-        mutations.push(createMutations.inventory.add(encounter.rewards.item));
-      }
+      mutations.push(...result.mutations);
     }
 
-    dispatch({ type: 'RESOLVE_ENCOUNTER', payload: { choiceIndex } });
+    mutations.push({ type: 'RESOLVE_ENCOUNTER', choiceIndex });
   };
 
-  const updateSettings = useCallback((newSettings: any) => {
+  const updateSettings = useCallback((_newSettings: GameState['settings']) => {
     // Settings are managed in App.tsx, this is a passthrough
   }, []);
+
+  const loadState = useCallback((gameState: Partial<GameState>) => {
+    if (stabilizeTimerRef.current !== null) {
+      clearTimeout(stabilizeTimerRef.current);
+      stabilizeTimerRef.current = null;
+    }
+    setCurrentDialogue(null);
+    dispatch({
+      type: 'LOAD_COMPLETE',
+      payload: { gameState },
+    });
+  }, [dispatch]);
 
   return {
     gameState: state,
@@ -1723,6 +1753,7 @@ export function useGameEngine(): UseGameEngineReturn {
     processCommand,
     showIntro,
     updateSettings,
+    loadState,
     currentDialogue,
   };
 }

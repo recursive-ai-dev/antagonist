@@ -1,9 +1,6 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
 import {
   Volume2,
-  Music,
-  Type,
   Monitor,
   Accessibility,
   Save,
@@ -29,6 +26,10 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [localSettings, setLocalSettings] = useState<GameSettings>(settings);
   const [isTestingAudio, setIsTestingAudio] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setLocalSettings(settings);
+  }, [isOpen, settings]);
   const [audioTestResult, setAudioTestResult] = useState<'success' | 'error' | null>(null);
 
   const handleSave = () => {

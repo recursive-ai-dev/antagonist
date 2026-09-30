@@ -24,9 +24,11 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
     "test": "vitest",
+    "test:run": "vitest run",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
     "generate-audio": "node scripts/generateAudio.js"
@@ -55,7 +57,7 @@
     "node-fetch": "^3.3.2",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
-    "vite": "7.2.4",
+    "vite": "7.3.6",
     "vite-plugin-singlefile": "2.3.0",
     "vitest": "^4.1.11"
   }

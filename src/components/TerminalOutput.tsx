@@ -21,22 +21,6 @@ const typeVariants = terminalLineVariants;
 function TerminalLine({ line, index }: TerminalLineProps) {
   // Consolidated message type categories for better accessibility
   // Reduces 12 colors to 6 semantic categories (WCAG compliant)
-  const typeCategoryMap: Record<OutputLine['type'], string> = {
-    system: 'text-system',
-    narrative: 'text-narrative',
-    error: 'text-error',
-    glitch: 'text-glitch',
-    important: 'text-important',
-    whisper: 'text-whisper',
-    command: 'text-command',
-    success: 'text-success',
-    // Merged prestige tier (was: rare, epic, legendary, achievement)
-    rare: 'text-prestige',
-    epic: 'text-prestige',
-    legendary: 'text-prestige',
-    achievement: 'text-prestige',
-  };
-  
   const typeClasses: Record<OutputLine['type'], string> = {
     system: 'text-system',
     narrative: 'text-narrative',
@@ -46,6 +30,7 @@ function TerminalLine({ line, index }: TerminalLineProps) {
     whisper: 'text-whisper',
     command: 'text-command',
     success: 'text-success',
+    // Merged prestige tier (was: rare, epic, legendary, achievement)
     rare: 'text-prestige',
     epic: 'text-prestige',
     legendary: 'text-prestige',

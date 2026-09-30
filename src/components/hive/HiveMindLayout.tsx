@@ -6,12 +6,11 @@
  */
 
 import { motion } from 'framer-motion';
-import { Brain, Activity, Clock, Volume2, VolumeX, Settings, Menu } from 'lucide-react';
-import { GameState } from '../types/game';
+import { Clock, Volume2, VolumeX, Settings, Menu } from 'lucide-react';
+import { GameState } from '../../types/game';
 import { Button, Tooltip } from '../ui';
 import { ConsciousnessNode } from './ConsciousnessNode';
 import { MembranePanel } from './MembranePanel';
-import { cn } from '@/utils/cn';
 
 interface HiveHeaderProps {
   gameState: GameState;
@@ -123,6 +122,7 @@ export function HiveHeader({
               onClick={onToggleMute}
               className="p-2 hover:bg-[var(--soil-medium)]/50"
               disabled={isAudioInitializing || !!audioInitError}
+              aria-label={isMuted ? 'Unmute' : 'Mute'}
             >
               {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </Button>
@@ -133,6 +133,7 @@ export function HiveHeader({
               variant="ghost"
               size="sm"
               onClick={onSettingsClick}
+              aria-label="Settings"
               className="p-2 hover:bg-[var(--soil-medium)]/50"
             >
               <Settings className="w-4 h-4" />
@@ -145,6 +146,7 @@ export function HiveHeader({
               size="sm"
               onClick={onMenuClick}
               className="p-2 hover:bg-[var(--soil-medium)]/50"
+              aria-label="Menu"
             >
               <Menu className="w-4 h-4" />
             </Button>

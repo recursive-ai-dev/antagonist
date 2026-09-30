@@ -7,11 +7,6 @@ type EventHandler<T extends GameEvent['type']> = (
 
 type Unsubscribe = () => void;
 
-interface EventSubscription {
-  eventType: string;
-  handler: EventHandler<any>;
-}
-
 export class EventBus {
   private subscribers: Map<string, Set<EventHandler<any>>> = new Map();
   private eventHistory: GameEvent[] = [];

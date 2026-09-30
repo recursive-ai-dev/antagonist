@@ -1,0 +1,90 @@
+{
+  "assets": [
+    {
+      "file": "soil.png",
+      "pixel_hash": "4c61c394785d3e66bc72d01e35e52734",
+      "seed": 847,
+      "size": [
+        16,
+        16
+      ],
+      "spec": {
+        "accent": "#895c1b",
+        "base": "#593e1b",
+        "kind": "dirt",
+        "mask": 15,
+        "palette": "dirt",
+        "pipeline": {
+          "connectivity": "wang-4bit",
+          "noise": "wrapped-fbm+domain-warp",
+          "palette": "cosine"
+        },
+        "schema": "partial_texture",
+        "wang": {
+          "E": true,
+          "N": true,
+          "S": true,
+          "W": true
+        }
+      },
+      "type": "tile"
+    },
+    {
+      "file": "moss.png",
+      "pixel_hash": "3b9321e7237f553aeb9b561a653dbaee",
+      "seed": 1204847,
+      "size": [
+        16,
+        16
+      ],
+      "spec": {
+        "accent": "#2fa945",
+        "base": "#16702e",
+        "kind": "moss",
+        "mask": 15,
+        "palette": "grass",
+        "pipeline": {
+          "connectivity": "wang-4bit",
+          "noise": "wrapped-fbm+domain-warp",
+          "palette": "cosine"
+        },
+        "schema": "partial_texture",
+        "wang": {
+          "E": true,
+          "N": true,
+          "S": true,
+          "W": true
+        }
+      },
+      "type": "tile"
+    },
+    {
+      "file": "cave.png",
+      "pixel_hash": "76247263a0be7b724a5e71bcd21c7ea8",
+      "seed": 847,
+      "size": [
+        32,
+        32
+      ],
+      "spec": {
+        "fill_p": 0.409,
+        "floor": "#3e2f23",
+        "pipeline": {
+          "layout": "cave-ca+hilbert-corridor",
+          "shading": "wang-bitmask+paper-noise",
+          "walkable": true
+        },
+        "rounds": 5,
+        "threshold": 4,
+        "wall": "#55575a",
+        "wall_density": 0.149
+      },
+      "type": "dungeon"
+    }
+  ],
+  "generator": {
+    "commit": "be0cb4b63806cd649391935a5290244d7400bc7e",
+    "license": "Apache-2.0",
+    "tool": "shed-dev-sprites"
+  }
+}

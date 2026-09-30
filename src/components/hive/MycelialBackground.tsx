@@ -7,6 +7,8 @@
 
 import { useEffect, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
+import soilTexture from '@/assets/art/soil.png';
+import mossTexture from '@/assets/art/moss.png';
 
 interface MycelialBackgroundProps {
   awareness?: number;
@@ -39,7 +41,7 @@ export function MycelialBackground({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Node[]>([]);
   const connectionsRef = useRef<Connection[]>([]);
-  const animationRef = useRef<number>();
+  const animationRef = useRef<number>(undefined);
   const timeRef = useRef(0);
 
   // Generate mycelial network
@@ -238,17 +240,39 @@ export function MycelialBackground({
   }, [awareness, sentience, glitchLevel]);
 
   return (
-    <motion.canvas
-      ref={canvasRef}
-      className="fixed inset-0 w-full h-full pointer-events-none z-0"
-      style={{
-        opacity: 0.4 + (awareness / 100) * 0.3,
-        mixBlendMode: 'screen',
-      }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 0.4 + (awareness / 100) * 0.3 }}
-      transition={{ duration: 2 }}
-      aria-hidden="true"
-    />
+    <>
+      <div
+        aria-hidden="true"
+        className="mycelial-texture fixed inset-0 w-full h-full pointer-events-none z-0"
+        style={{
+          backgroundImage: `url(${soilTexture})`,
+          backgroundRepeat: 'repeat',
+          backgroundSize: '96px 96px',
+          opacity: 0.06,
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="mycelial-texture fixed inset-0 w-full h-full pointer-events-none z-0"
+        style={{
+          backgroundImage: `url(${mossTexture})`,
+          backgroundRepeat: 'repeat',
+          backgroundSize: '128px 128px',
+          opacity: 0.05,
+        }}
+      />
+      <motion.canvas
+        ref={canvasRef}
+        className="fixed inset-0 w-full h-full pointer-events-none z-0"
+        style={{
+          opacity: 0.4 + (awareness / 100) * 0.3,
+          mixBlendMode: 'screen',
+        }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 0.4 + (awareness / 100) * 0.3 }}
+        transition={{ duration: 2 }}
+        aria-hidden="true"
+      />
+    </>
   );
 }

@@ -89,7 +89,7 @@ export class TelemetryManager {
   private sessionId: string;
   private sessionStart: number;
   private interactions: InteractionTelemetry[] = [];
-  private systemUsage: Record<string, number> = {
+  private systemUsage: SessionMetrics['system_usage'] = {
     traversal: 0,
     glitch: 0,
     dialogue: 0,
@@ -319,7 +319,7 @@ export class TelemetryManager {
       total_interactions: this.interactions.length,
       system_usage: { ...this.systemUsage },
       avg_outcome_variance: Math.round(avgVariance * 100) / 100,
-      flow_state_duration_ms: this.calculateFlowStateDuration(),
+      flow_state_duration_ms: this.calculateFlowStateDurationMs(),
     };
   }
 

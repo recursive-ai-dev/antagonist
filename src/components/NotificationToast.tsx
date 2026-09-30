@@ -13,7 +13,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, AlertCircle, Info, X, Trophy, AlertTriangle } from 'lucide-react';
 import { cn } from '@/utils/cn';
-import { useReducedMotion } from '@/hooks/useAccessibility';
 import { toastVariants } from '@/utils/motionPresets';
 
 // ============================================================================
@@ -100,7 +99,6 @@ export function NotificationToast({ notification, onDismiss }: NotificationToast
   const [progress, setProgress] = useState(100);
   const startTimeRef = useRef<number>(Date.now());
   const pausedTimeRef = useRef<number>(0);
-  const prefersReducedMotion = useReducedMotion();
 
   const config = SEVERITY_CONFIG[notification.severity];
   const duration = notification.duration ?? config.defaultDuration;

@@ -1,5 +1,6 @@
 import { GameState, SaveData, GameSettings, Achievement, ACHIEVEMENTS } from '../types/game';
-import { validateState } from '../reducers/gameReducer';
+import { rooms } from '../data/rooms';
+import { validateState, hashStateSync, stripMetadata } from '../reducers/gameReducer';
 import { 
   generateHMAC, 
   verifyHMAC, 
@@ -150,15 +151,20 @@ async function performSave(saveData: SaveData): Promise<boolean> {
 }
 
 export function createSaveData(gameState: GameState, settings: GameSettings): SaveData {
+  const trimmedState = {
+    ...gameState,
+    outputHistory: gameState.outputHistory.slice(-100), // Keep last 100 lines
+    commandHistory: gameState.commandHistory.slice(-50), // Keep last 50 commands
+  };
+  const stampedState = {
+    ...trimmedState,
+    _stateHash: hashStateSync(stripMetadata(trimmedState)),
+  };
   return {
     version: VERSION,
     timestamp: Date.now(),
     playTime: gameState.stats.totalPlayTime,
-    gameState: {
-      ...gameState,
-      outputHistory: gameState.outputHistory.slice(-100), // Keep last 100 lines
-      commandHistory: gameState.commandHistory.slice(-50), // Keep last 50 commands
-    },
+    gameState: stampedState,
     settings,
   };
 }
@@ -234,6 +240,39 @@ export async function loadGame(): Promise<{ gameState: Partial<GameState>; setti
       return null;
     }
 
+    if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) {
+      securityAudit.log({
+        action: 'LOAD_SETTINGS_INVALID',
+        action_result: 'blocked',
+        risk_score: 60,
+        metadata: { reason: 'Malformed settings object' }
+      });
+      return null;
+    }
+
+    if (typeof saveData.gameState !== 'object' || saveData.gameState === null || Array.isArray(saveData.gameState)) {
+      securityAudit.log({
+        action: 'LOAD_STATE_INVALID',
+        action_result: 'blocked',
+        risk_score: 80,
+        metadata: { reason: 'Missing or malformed gameState' }
+      });
+      return null;
+    }
+
+    if (
+      typeof saveData.gameState.currentRoom === 'string' &&
+      !(saveData.gameState.currentRoom in rooms)
+    ) {
+      securityAudit.log({
+        action: 'LOAD_STATE_INVALID',
+        action_result: 'blocked',
+        risk_score: 80,
+        metadata: { reason: 'Unknown room id', room: saveData.gameState.currentRoom }
+      });
+      return null;
+    }
+
     // Validate version
     if (saveData.version !== VERSION) {
       console.warn('[SaveSystem] Save version mismatch:', saveData.version, 'vs', VERSION);
@@ -266,6 +305,18 @@ export async function loadGame(): Promise<{ gameState: Partial<GameState>; setti
         return null;
       }
       console.warn('[SaveSystem] Loading legacy save format. Re-save to upgrade security.');
+    }
+
+    const stateValidation = validateState(saveData.gameState);
+    if (!stateValidation.valid) {
+      securityAudit.log({
+        action: 'LOAD_STATE_INVALID',
+        action_result: 'blocked',
+        risk_score: 80,
+        metadata: { errors: stateValidation.errors }
+      });
+      console.error('[SaveSystem] State validation failed:', stateValidation.errors);
+      return null;
     }
 
     securityAudit.log({
@@ -304,7 +355,11 @@ export function deleteSave(): boolean {
 }
 
 export function hasSave(): boolean {
-  return localStorage.getItem(SAVE_KEY) !== null;
+  try {
+    return localStorage.getItem(SAVE_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 // Settings management

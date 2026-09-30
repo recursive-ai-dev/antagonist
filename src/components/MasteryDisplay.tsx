@@ -5,7 +5,7 @@
  * Shows track progress, challenges, and available rewards.
  */
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Trophy,
@@ -17,7 +17,6 @@ import {
   Lock,
   Unlock,
   CheckCircle,
-  Circle,
   Sparkles
 } from 'lucide-react';
 import { GameState, MasteryTrack as MasteryTrackType, MasteryRank, MasteryChallenge, MasteryReward } from '../types/game';
@@ -224,7 +223,7 @@ export function MasteryDisplay({
 
 interface TrackSectionProps {
   trackId: MasteryTrackType;
-  trackState: any; // Will be typed properly from masteryState
+  trackState: GameState['masteryState']['tracks'][MasteryTrackType]; // Will be typed properly from masteryState
   config: typeof TRACK_CONFIG[MasteryTrackType];
   expanded: boolean;
   onToggle: () => void;
@@ -309,7 +308,6 @@ function TrackSection({ trackId, trackState, config, expanded, onToggle }: Track
                 <ChallengeItem
                   key={challenge.id}
                   challenge={challenge}
-                  trackColor={config.color}
                 />
               ))}
             </div>
@@ -342,10 +340,9 @@ function TrackSection({ trackId, trackState, config, expanded, onToggle }: Track
 
 interface ChallengeItemProps {
   challenge: MasteryChallenge;
-  trackColor: string;
 }
 
-function ChallengeItem({ challenge, trackColor }: ChallengeItemProps) {
+function ChallengeItem({ challenge }: ChallengeItemProps) {
   const progress = challenge.maxProgress > 0
     ? (challenge.progress / challenge.maxProgress) * 100
     : 0;

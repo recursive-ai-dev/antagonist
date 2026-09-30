@@ -17,6 +17,7 @@ interface ConsciousnessNodeProps {
   showValue?: boolean;
   showLabel?: boolean;
   pulsing?: boolean;
+  delay?: number;
   className?: string;
   onClick?: () => void;
 }
@@ -30,6 +31,7 @@ export function ConsciousnessNode({
   showValue = true,
   showLabel = true,
   pulsing = true,
+  delay = 0,
   className,
   onClick
 }: ConsciousnessNodeProps) {
@@ -119,6 +121,7 @@ export function ConsciousnessNode({
             duration: 2,
             repeat: Infinity,
             ease: 'easeInOut',
+            delay,
           }}
         >
           {/* Inner core */}

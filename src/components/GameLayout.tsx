@@ -12,15 +12,11 @@ import {
   VolumeX,
   Menu,
   X,
-  ArrowUp,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
   Trophy
 } from 'lucide-react';
 import { GameState } from '../types/game';
 import { Button, Tooltip } from './ui';
-import { useFocusTrap, useReducedMotion } from '@/hooks/useAccessibility';
+import { useFocusTrap } from '@/hooks/useAccessibility';
 import { getStorageQuota, getSaveSummary } from '@/utils/saveSystem';
 import { menuPanelVariants } from '@/utils/motionPresets';
 
@@ -42,7 +38,8 @@ export function Header({
   isMuted,
   onToggleMute,
   isAudioInitializing = false,
-  audioInitError = null
+  audioInitError = null,
+  onAudioRetry
 }: HeaderProps) {
   return (
     <motion.header
@@ -290,10 +287,8 @@ export function MenuPanel({
   onShowMastery,
 }: MenuPanelProps) {
   const { containerRef } = useFocusTrap(isOpen, onClose);
-  const prefersReducedMotion = useReducedMotion();
   const saveSummary = hasSave ? getSaveSummary() : null;
   const storageQuota = getStorageQuota();
-  const showExportWarning = storageQuota.percentage > 80;
 
   if (!isOpen) return null;
 

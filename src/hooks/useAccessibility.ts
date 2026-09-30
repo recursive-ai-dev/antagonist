@@ -31,13 +31,13 @@ export function useReducedMotion(userPreference?: boolean): boolean {
 export function useFocusTrap(
   isActive: boolean,
   onEscape?: () => void,
-  containerRef?: React.RefObject<HTMLElement>
+  containerRef?: React.RefObject<HTMLElement | null>
 ): {
-  containerRef: React.RefObject<HTMLElement>;
+  containerRef: React.RefObject<HTMLElement | null>;
   activateTrap: () => void;
   deactivateTrap: () => void;
 } {
-  const internalRef = useRef<HTMLElement>(null);
+  const internalRef = useRef<HTMLElement | null>(null);
   const ref = containerRef || internalRef;
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const focusableSelector = [
@@ -109,7 +109,7 @@ export function useFocusTrap(
     };
   }, [isActive, activateTrap, deactivateTrap, handleKeyDown]);
 
-  return { containerRef: ref as React.RefObject<HTMLElement>, activateTrap, deactivateTrap };
+  return { containerRef: ref as React.RefObject<HTMLElement | null>, activateTrap, deactivateTrap };
 }
 
 /**

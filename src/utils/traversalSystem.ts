@@ -8,7 +8,7 @@
  * - Encounter preparation phase with risk/reward
  */
 
-import { GameState, StateMutation, TraversalMode, ActionType } from '../types/game';
+import { GameState, StateMutation, TraversalMode } from '../types/game';
 
 // ============================================================================
 // TRAVERSAL MODE DEFINITIONS
@@ -83,7 +83,7 @@ export function updateMomentum(
   previousMode: TraversalMode,
   currentMomentum: number,
   currentStreak: number,
-  modeMastery: Record<TraversalMode, number>
+  _modeMastery: Record<TraversalMode, number>
 ): MomentumResult {
   const modeChanged = currentMode !== previousMode;
   
@@ -111,7 +111,7 @@ export function updateMomentum(
   
   // Check for stance bonus activation
   let stanceBonus: MomentumResult['stanceBonus'];
-  const bonusActivated = newMomentum >= STANCE_THRESHOLD && currentMomentum < STANCE_THRESHOLD;
+  const bonusActivated = newMomentum >= MOMENTUM_CONFIG.STANCE_THRESHOLD && currentMomentum < MOMENTUM_CONFIG.STANCE_THRESHOLD;
   
   if (bonusActivated) {
     const stance = STANCE_BONUSES[currentMode];
@@ -375,6 +375,7 @@ export function resolvePreparedEncounter(
 ): {
   success: boolean;
   partial: boolean;
+  method: string;
   description: string;
   mutations: StateMutation[];
   canProceed: boolean;
@@ -404,18 +405,20 @@ export function resolvePreparedEncounter(
     return {
       success: true,
       partial: false,
+      method: chosenMethod,
       description: encounter.description,
       mutations,
       canProceed: true,
       rewardMultiplier: 1,
     };
   }
-  
+
   if (!option) {
     // No valid bypass
     return {
       success: false,
       partial: false,
+      method: chosenMethod,
       description: `Cannot bypass: ${encounter.description}`,
       mutations: [],
       canProceed: encounter.penalties?.preventsExit !== true,
@@ -612,7 +615,7 @@ export function checkForEncounter(
 // ============================================================================
 
 export interface TraversalTelemetry {
-  player_intent: 'move' | 'encounter' | 'success' | 'momentum_build';
+  player_intent: 'move' | 'encounter' | 'success' | 'momentum_build' | 'change_mode';
   system_response: 'encounter' | 'success' | 'momentum_gain' | 'stance_activate';
   outcome_variance: number; // 0-1 deviation from expected
   traversal_mode: TraversalMode;

@@ -91,7 +91,7 @@ export class FlowStateTracker {
    */
   updateFlow(
     actionType: ActionType,
-    gameState: GameState,
+    _gameState: GameState,
     context: {
       sameAsLast: boolean;
       diverse: boolean;
@@ -217,13 +217,13 @@ export class FlowStateTracker {
   private getFlowBonus(state: FlowState): FlowBonus | undefined {
     switch (state) {
       case 'peak':
-        return FLOW_CONFIG.BONUSES.synergy;
+        return { ...FLOW_CONFIG.BONUSES.synergy, type: 'synergy' };
       case 'active':
-        return FLOW_CONFIG.BONUSES.insight;
+        return { ...FLOW_CONFIG.BONUSES.insight, type: 'insight' };
       case 'building':
-        return FLOW_CONFIG.BONUSES.speed;
+        return { ...FLOW_CONFIG.BONUSES.speed, type: 'speed' };
       default:
-        return FLOW_CONFIG.BONUSES.gain;
+        return { ...FLOW_CONFIG.BONUSES.gain, type: 'gain' };
     }
   }
 

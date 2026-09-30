@@ -90,7 +90,7 @@ export class InputBuffer {
       return {
         ...cmd,
         processed: true,
-        context: this.captureContext(gameState, cmd),
+        context: this.captureContext(gameState),
         execution_order: index,
       };
     });
@@ -110,7 +110,7 @@ export class InputBuffer {
       command,
       timestamp: Date.now(),
       processed: true,
-      context: this.captureContext(gameState, { timestamp: Date.now() }),
+      context: this.captureContext(gameState),
       execution_order: 0,
     };
   }
@@ -118,7 +118,7 @@ export class InputBuffer {
   /**
    * Capture context for a command
    */
-  private captureContext(gameState: GameState, _cmd: QueuedCommand): CommandContext {
+  private captureContext(gameState: GameState): CommandContext {
     return {
       room: gameState.currentRoom,
       momentum: gameState.traversalMomentum,
