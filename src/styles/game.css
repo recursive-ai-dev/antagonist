@@ -79,6 +79,15 @@
   --warning: #c9a857;
   --error: #a65d3f;
   --info: #5a7b8b;
+
+  /* Semantic aliases referenced by components but previously undefined.
+     These keep every var() reference resolvable so state callouts render
+     with the intended tint instead of falling back to transparent. */
+  --awareness-dark: #6b5326;
+  --awareness-light: #ffd880;
+  --sentience-dark: #6b3d2f;
+  --sentience-light: #f2b39c;
+  --tunnel-border: rgba(160, 104, 56, 0.35);
 }
 
 /* ===== BASE STYLES ===== */
@@ -87,12 +96,7 @@
   scrollbar-color: var(--clay-medium) var(--soil-dark);
 }
 
-/* ===== HEADER IMPROVEMENTS ===== */
-.colony-header {
-  background: linear-gradient(180deg, var(--soil-deep) 0%, var(--soil-dark) 100%);
-  border-bottom: 1px solid var(--border-medium);
-}
-
+/* ===== HEADER STATS ===== */
 .colony-header .stat-awareness,
 .colony-header .stat-sentience {
   font-weight: 600;
@@ -130,28 +134,18 @@
   font-size: 0.65rem;
 }
 
-/* ===== COMMAND INPUT IMPROVEMENTS ===== */
-.command-input {
-  font-size: 1rem;
-  padding: 0.5rem 0.75rem;
+/* ===== HIVE SHELL (header + footer) ===== */
+/* Simple translucent backdrops so content scrolling behind the fixed header
+   and footer stays legible without the chrome feeling heavy. */
+.hive-header {
+  background: linear-gradient(180deg, rgba(10, 6, 4, 0.92) 0%, rgba(10, 6, 4, 0.55) 70%, transparent 100%);
 }
 
-.tunnel-border {
-  border: 1px solid var(--border-medium);
-  box-shadow: 0 2px 8px var(--shadow-deep);
+.hive-footer {
+  background: linear-gradient(0deg, rgba(10, 6, 4, 0.92) 0%, rgba(10, 6, 4, 0.35) 80%, transparent 100%);
 }
 
-/* ===== STATUS BAR ENHANCEMENT ===== */
-.colony-status {
-  background: var(--soil-deep);
-  border: 1px solid var(--border-medium);
-  font-size: 0.8rem;
-}
-
-.colony-status > div {
-  gap: 1rem;
-}
-
+/* ===== SCROLLBARS ===== */
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -484,31 +478,28 @@ body {
     2px 0 var(--glitch-cyan),
     -2px 0 var(--glitch-magenta),
     0 0 15px rgba(255, 255, 255, 0.4);
-  animation: glitch-text 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
   position: relative;
   font-weight: 500;
 }
 
+/* The full keyframed distortion is expensive, so it only runs when the
+   session is actively glitching (set via the `.glitching` body class). */
+.glitching .text-glitch {
+  animation: glitch-text 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+}
+
 @keyframes glitch-text {
-  0%, 100% { 
+  0%, 100% {
     transform: translateX(0);
     clip-path: inset(0 0 0 0);
   }
-  20% { 
-    transform: translateX(-2px);
-    clip-path: inset(20% 0 60% 0);
-  }
-  40% { 
+  40% {
     transform: translateX(2px);
     clip-path: inset(60% 0 20% 0);
   }
-  60% { 
+  80% {
     transform: translateX(-1px);
-    clip-path: inset(40% 0 40% 0);
-  }
-  80% { 
-    transform: translateX(1px);
-    clip-path: inset(80% 0 10% 0);
+    clip-path: inset(20% 0 60% 0);
   }
 }
 
@@ -837,19 +828,13 @@ body {
 }
 
 /* ===== ACCESSIBILITY IMPROVEMENTS ===== */
-/* Ensure all text has minimum contrast */
-p, span, div, label, button, a {
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
-}
-
-/* Improve readability for small text */
-.text-xs, .text-sm {
-  letter-spacing: 0.02em;
-  text-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
-}
-
-/* Enhanced text shadows for better readability */
-.text-narrative, .text-system, .text-whisper {
+/* Text shadows are scoped to semantic text classes only. A global selector
+   (p, span, div, ...) blurs small labels and forces a paint cost across the
+   whole tree, so readability is tuned per text role instead. */
+.text-system,
+.text-whisper,
+.text-command,
+.text-important {
   text-shadow: 0 0 4px rgba(0, 0, 0, 0.7), 0 0 8px rgba(0, 0, 0, 0.5);
 }
 
@@ -898,4 +883,99 @@ a:focus-visible {
 .actions-section h4 {
   margin-bottom: 8px;
   opacity: 0.9;
+}
+
+/* ===== TEXT ACCENT UTILITIES ===== */
+/* Used by ConsciousnessNode for its stat values. Defined here (rather than
+   relying on Tailwind arbitrary variants) so the accent colours always track
+   the design tokens. */
+.text-awareness-bright { color: var(--awareness-bright); }
+.text-sentience-bright { color: var(--sentience-bright); }
+.text-fungus-glow { color: var(--fungus-glow); }
+.text-clay-orange { color: var(--clay-orange); }
+.text-glitch-magenta { color: var(--glitch-magenta); }
+
+/* ===== GLOW UTILITIES ===== */
+.glow-text {
+  text-shadow:
+    0 0 8px rgba(232, 220, 200, 0.45),
+    0 0 22px rgba(232, 220, 200, 0.2);
+}
+
+.threshold-glow {
+  animation: threshold-glow-pulse 3s ease-in-out infinite;
+}
+
+@keyframes threshold-glow-pulse {
+  0%, 100% {
+    text-shadow: 0 0 8px rgba(232, 200, 104, 0.4);
+    opacity: 0.85;
+  }
+  50% {
+    text-shadow: 0 0 16px rgba(232, 200, 104, 0.7);
+    opacity: 1;
+  }
+}
+
+/* ===== MENU BUTTON ===== */
+/* Applied to full-width action buttons inside the hive menu panel. */
+.membrane-button {
+  justify-content: flex-start;
+  letter-spacing: 0.02em;
+}
+
+/* ===== REDUCED MOTION ===== */
+/* Motion is a core part of the atmosphere, but decorative loops must stop
+   for players who ask for it. Framer animations are disabled in JS; this
+   covers the pure-CSS ambience (breathing panels, shimmers, pulses). */
+@media (prefers-reduced-motion: reduce) {
+  .membrane-panel,
+  .chitin-button::before,
+  .tunnel-border::before,
+  .colony-header::before,
+  .progress-bar::before,
+  .threshold-glow,
+  .glow-text,
+  .organic-pulse,
+  .stat-awareness,
+  .stat-sentience,
+  .text-prestige,
+  .text-legendary,
+  .text-glitch {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.reduced-motion .membrane-panel,
+.reduced-motion .chitin-button::before,
+.reduced-motion .tunnel-border::before,
+.reduced-motion .colony-header::before,
+.reduced-motion .progress-bar::before,
+.reduced-motion .threshold-glow,
+.reduced-motion .organic-pulse,
+.reduced-motion .stat-awareness,
+.reduced-motion .stat-sentience,
+.reduced-motion .text-prestige,
+.reduced-motion .text-legendary,
+.reduced-motion .text-glitch {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ===== KEYCAPS ===== */
+.keycap {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0.1em 0.4em;
+  margin: 0 0.1em;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  border-bottom-width: 2px;
+  background: var(--soil-medium);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.85em;
+  line-height: 1.4;
+  text-align: center;
 }

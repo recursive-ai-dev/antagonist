@@ -78,82 +78,77 @@ export function GameStateDisplay({
 
   return (
     <motion.div
-      className="game-state-display border-t border-[var(--border-subtle)] bg-[var(--soil-deep)]/30"
+      className="game-state-display rounded-lg border border-[var(--border-subtle)] bg-[var(--soil-deep)]/45 mx-2 sm:mx-3 overflow-hidden"
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ duration: 0.2 }}
     >
-      {/* Header Bar - Compact */}
-      <div className="flex items-center justify-between px-2 py-1 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-1">
-          <Settings2 className="w-3 h-3 text-[var(--text-tertiary)] opacity-70" />
-          <span className="text-[9px] font-rajdhani tracking-widest text-[var(--text-secondary)] uppercase opacity-80">
-            State
+      {/* Header bar - title + display mode toggle */}
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--border-subtle)]/70">
+        <div className="flex items-center gap-1.5">
+          <Settings2 className="w-3 h-3 text-[var(--text-tertiary)]" aria-hidden="true" />
+          <span className="text-[10px] font-rajdhani tracking-[0.22em] text-[var(--text-secondary)] uppercase">
+            Simulation State
           </span>
         </div>
 
-        <div className="flex items-center gap-0.5">
-          {/* Display Mode Toggle - Minimal */}
-          <div className="flex items-center gap-0.5 bg-[var(--soil-medium)]/30 rounded-sm px-1 py-0.5">
+        <div className="flex items-center gap-2">
+          {onToggle && (
+            <button
+              onClick={onToggle}
+              className="p-1 rounded transition-colors text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--soil-medium)]/60"
+              aria-label={collapsed ? 'Expand state panel' : 'Collapse state panel'}
+            >
+              {collapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+            </button>
+          )}
+
+          {/* Display mode toggle - segmented control */}
+          <div
+            className="flex items-center gap-0.5 rounded-md bg-[var(--soil-medium)]/40 p-0.5"
+            role="group"
+            aria-label="Display mode"
+          >
             {(['narrative', 'hybrid', 'numeric'] as const).map((mode) => (
               <button
                 key={mode}
                 onClick={() => setDisplayMode(mode)}
+                aria-pressed={displayMode === mode}
                 className={cn(
-                  'text-[9px] px-1.5 py-0.5 rounded-sm transition-all font-rajdhani tracking-wide uppercase',
+                  'text-[10px] px-2 py-0.5 rounded font-rajdhani tracking-[0.12em] uppercase transition-colors',
                   displayMode === mode
-                    ? 'bg-[var(--clay-orange)] text-white font-semibold'
-                    : 'text-[var(--text-tertiary)] opacity-60 hover:opacity-100'
+                    ? 'bg-[var(--clay-orange)] text-[var(--soil-dark)] font-semibold'
+                    : 'text-[var(--text-tertiary)]/70 hover:text-[var(--text-primary)]'
                 )}
               >
                 {mode.slice(0, 3)}
               </button>
             ))}
           </div>
-
-          {onToggle && (
-            <button
-              onClick={onToggle}
-              className="p-1 hover:bg-[var(--soil-medium)] rounded transition-colors"
-            >
-              {collapsed ? (
-                <ChevronDown className="w-4 h-4 text-[var(--text-tertiary)]" />
-              ) : (
-                <ChevronUp className="w-4 h-4 text-[var(--text-tertiary)]" />
-              )}
-            </button>
-          )}
         </div>
       </div>
 
       {!collapsed && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 px-2 py-1.5">
-          {/* Traversal Section */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-2 px-3 py-2">
           <TraversalSection
             gameState={gameState}
             displayMode={displayMode}
             expanded={expandedSections.traversal}
             onToggle={() => toggleSection('traversal')}
           />
-
-          {/* Progression Section */}
           <ProgressionSection
             gameState={gameState}
             displayMode={displayMode}
             expanded={expandedSections.progression}
             onToggle={() => toggleSection('progression')}
           />
-
-          {/* Saturation Section */}
           <SaturationSection
             gameState={gameState}
             displayMode={displayMode}
             expanded={expandedSections.saturation}
             onToggle={() => toggleSection('saturation')}
           />
-
-          {/* Glitch Section */}
           <GlitchSection
             gameState={gameState}
             displayMode={displayMode}
@@ -201,7 +196,7 @@ function TraversalSection({ gameState, displayMode, expanded, onToggle }: Traver
     <div className="state-section traversal">
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between mb-1 text-[10px] font-rajdhani tracking-wide opacity-90"
+        className="w-full flex items-center justify-between mb-1.5 text-[10px] font-rajdhani tracking-[0.14em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         aria-expanded={expanded}
         aria-controls="traversal-section-content"
       >
@@ -230,9 +225,9 @@ function TraversalSection({ gameState, displayMode, expanded, onToggle }: Traver
           >
         {/* Momentum Bar */}
         <div>
-          <div className="flex items-center justify-between text-[9px] mb-0.5">
+          <div className="flex items-center justify-between text-[10px] mb-0.5">
             <span className="text-[var(--text-secondary)] opacity-80">Momentum</span>
-            <span className="text-[var(--text-primary)] font-semibold">
+            <span className="text-[var(--text-primary)] font-semibold tabular-nums">
               {displayMode === 'narrative' ? momentumDescription : `${Math.round(momentum)}/100`}
             </span>
           </div>
@@ -253,7 +248,7 @@ function TraversalSection({ gameState, displayMode, expanded, onToggle }: Traver
         {/* Stance Bonus */}
         {stanceActive && (
           <div className="p-1 bg-[var(--awareness-dark)]/20 rounded border border-[var(--awareness-medium)]/30">
-            <div className="flex items-center justify-between text-[9px]">
+            <div className="flex items-center justify-between text-[10px]">
               <span className="text-[var(--awareness-light)] opacity-90">
                 <Sparkles className="w-2 h-2 inline mr-0.5" />
                 {gameState.activeStanceBonus?.type}
@@ -266,11 +261,11 @@ function TraversalSection({ gameState, displayMode, expanded, onToggle }: Traver
         )}
 
         {/* Encounter Chance & Mode */}
-        <div className="flex items-center justify-between text-[9px]">
+        <div className="flex items-center justify-between text-[10px]">
           <span className="text-[var(--text-secondary)] opacity-80">Encounter</span>
           <Tooltip content="Based on mode noise and momentum">
             <span className={cn(
-              'font-semibold',
+              'font-semibold tabular-nums',
               encounterChance < 0.1 ? 'text-green-500' :
               encounterChance < 0.2 ? 'text-yellow-500' :
               'text-red-500'
@@ -279,7 +274,7 @@ function TraversalSection({ gameState, displayMode, expanded, onToggle }: Traver
             </span>
           </Tooltip>
         </div>
-        <div className="flex items-center justify-between text-[9px]">
+        <div className="flex items-center justify-between text-[10px]">
           <span className="text-[var(--text-secondary)] opacity-80">Mode</span>
           <span className="text-[var(--text-primary)] capitalize">{mode}</span>
         </div>
@@ -339,7 +334,7 @@ function ProgressionSection({ gameState, displayMode, expanded, onToggle }: Prog
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <p className="text-[9px] text-[var(--text-tertiary)] opacity-80">
+              <p className="text-[10px] text-[var(--text-tertiary)] opacity-80">
                 Take actions to discover your archetype
               </p>
             </motion.div>
@@ -353,7 +348,7 @@ function ProgressionSection({ gameState, displayMode, expanded, onToggle }: Prog
     <div className="state-section progression">
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between mb-1 text-[10px] font-rajdhani tracking-wide"
+        className="w-full flex items-center justify-between mb-1.5 text-[10px] font-rajdhani tracking-[0.14em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         aria-expanded={expanded}
         aria-controls="progression-section-content"
       >
@@ -381,23 +376,23 @@ function ProgressionSection({ gameState, displayMode, expanded, onToggle }: Prog
             transition={{ duration: 0.2 }}
           >
         {/* Archetype & Level */}
-        <div className="flex items-center justify-between text-[9px]">
+        <div className="flex items-center justify-between text-[10px]">
           <span className="text-[var(--text-secondary)] opacity-80">Archetype</span>
-          <span className="text-[var(--fungus-glow)] capitalize font-semibold">
+          <span className="text-[var(--fungus-glow)] capitalize font-semibold tabular-nums">
             {archetype === 'none' ? 'Undeclared' : archetype}
           </span>
         </div>
-        <div className="flex items-center justify-between text-[9px]">
+        <div className="flex items-center justify-between text-[10px]">
           <span className="text-[var(--text-secondary)] opacity-80">Level</span>
-          <span className="text-[var(--text-primary)] font-semibold">{level}</span>
+          <span className="text-[var(--text-primary)] font-semibold tabular-nums">{level}</span>
         </div>
 
         {/* XP Bar */}
         {archetype !== 'none' && (
           <div>
-            <div className="flex items-center justify-between text-[9px] mb-0.5">
+            <div className="flex items-center justify-between text-[10px] mb-0.5">
               <span className="text-[var(--text-secondary)] opacity-80">XP</span>
-              <span className="text-[var(--text-primary)] font-semibold">
+              <span className="text-[var(--text-primary)] font-semibold tabular-nums">
                 {displayMode === 'narrative' ? (
                   xpPercent < 30 ? 'Early' : xpPercent < 60 ? 'Progress' : xpPercent < 80 ? 'Close' : 'Ready'
                 ) : (
@@ -419,8 +414,8 @@ function ProgressionSection({ gameState, displayMode, expanded, onToggle }: Prog
         {/* Combo */}
         {gameState.activeCombo && (
           <div className="p-1 bg-[var(--sentience-dark)]/20 rounded border border-[var(--sentience-medium)]/30">
-            <div className="flex items-center justify-between text-[9px]">
-              <span className="text-[var(--sentience-light)] font-semibold">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="text-[var(--sentience-light)] font-semibold tabular-nums">
                 Combo: {gameState.activeCombo.tier}
               </span>
               <span className="text-[var(--text-tertiary)]">
@@ -455,7 +450,7 @@ function SaturationSection({ gameState, displayMode: _displayMode, expanded, onT
     <div className="state-section saturation">
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between mb-1 text-[10px] font-rajdhani tracking-wide"
+        className="w-full flex items-center justify-between mb-1.5 text-[10px] font-rajdhani tracking-[0.14em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         aria-expanded={expanded}
         aria-controls="saturation-section-content"
       >
@@ -489,7 +484,7 @@ function SaturationSection({ gameState, displayMode: _displayMode, expanded, onT
 
           return (
             <div key={action}>
-              <div className="flex items-center justify-between text-[9px] mb-0.5">
+              <div className="flex items-center justify-between text-[10px] mb-0.5">
                 <span className="text-[var(--text-secondary)] opacity-80">{actionLabel}</span>
                 <span className="font-semibold" style={{ color }}>
                   {Math.round(saturation)}%
@@ -514,7 +509,7 @@ function SaturationSection({ gameState, displayMode: _displayMode, expanded, onT
         {/* Overload Warning */}
         {overloadActive && (
           <div className="p-1 bg-red-900/20 rounded border border-red-500/30">
-            <div className="flex items-center gap-1 text-[9px] text-red-400 font-semibold">
+            <div className="flex items-center gap-1 text-[10px] text-red-400 font-semibold tabular-nums">
               <Zap className="w-2.5 h-2.5" />
               <span>OVERLOAD</span>
             </div>
@@ -558,7 +553,7 @@ function GlitchSection({ gameState, displayMode: _displayMode, expanded, onToggl
     <div className="state-section glitch">
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between mb-1 text-[10px] font-rajdhani tracking-wide"
+        className="w-full flex items-center justify-between mb-1.5 text-[10px] font-rajdhani tracking-[0.14em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         aria-expanded={expanded}
         aria-controls="glitch-section-content"
       >
@@ -587,9 +582,9 @@ function GlitchSection({ gameState, displayMode: _displayMode, expanded, onToggl
           >
         {/* Chaos Affinity */}
         <div>
-          <div className="flex items-center justify-between text-[9px] mb-0.5">
+          <div className="flex items-center justify-between text-[10px] mb-0.5">
             <span className="text-[var(--text-secondary)] opacity-80">Affinity</span>
-            <span className="text-purple-400 font-semibold">{affinityTier}</span>
+            <span className="text-purple-400 font-semibold tabular-nums">{affinityTier}</span>
           </div>
           <div className="h-1 bg-[var(--soil-deep)] rounded-full overflow-hidden">
             <motion.div
@@ -604,19 +599,19 @@ function GlitchSection({ gameState, displayMode: _displayMode, expanded, onToggl
         {/* Glitch Debt */}
         {debt > 0 && (
           <div className="p-1 bg-red-900/20 rounded border border-red-500/30">
-            <div className="flex items-center justify-between text-[9px]">
-              <span className="text-red-400 font-semibold">Debt</span>
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="text-red-400 font-semibold tabular-nums">Debt</span>
               <span className="text-red-300">{debt}</span>
             </div>
           </div>
         )}
 
         {/* Prediction Chance & Predictions */}
-        <div className="flex items-center justify-between text-[9px]">
+        <div className="flex items-center justify-between text-[10px]">
           <span className="text-[var(--text-secondary)] opacity-80">Prediction</span>
           <Tooltip content="Based on awareness, glitch level, and affinity">
             <span className={cn(
-              'font-semibold',
+              'font-semibold tabular-nums',
               predictionChance < 0.2 ? 'text-gray-500' :
               predictionChance < 0.35 ? 'text-purple-400' :
               'text-purple-300'
@@ -627,7 +622,7 @@ function GlitchSection({ gameState, displayMode: _displayMode, expanded, onToggl
         </div>
         {predictions > 0 && (
           <div className="p-1 bg-purple-900/20 rounded border border-purple-500/30">
-            <div className="flex items-center gap-1 text-[9px] text-purple-300">
+            <div className="flex items-center gap-1 text-[10px] text-purple-300">
               <Eye className="w-2.5 h-2.5" />
               <span>{predictions} active</span>
             </div>

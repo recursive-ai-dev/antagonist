@@ -61,7 +61,7 @@ export class EventBus {
 
     // Log in development
     if (process.env.NODE_ENV === 'development') {
-      console.log(`[EventBus] Published: ${event.type}`, event);
+      if (import.meta.env.DEV) console.log(`[EventBus] Published: ${event.type}`, event);
     }
   }
 

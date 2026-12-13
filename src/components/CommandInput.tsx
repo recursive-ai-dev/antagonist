@@ -1,9 +1,11 @@
-import { useState, useRef, useEffect, KeyboardEvent, useImperativeHandle, forwardRef } from 'react';
+import { useState, useRef, useEffect, useMemo, KeyboardEvent, useImperativeHandle, forwardRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, ChevronRight, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Eye, Hand, MessageSquare, Backpack, Map, Brain, Ear, Wind, HelpCircle, Clock } from 'lucide-react';
 import { Button } from './ui';
+import { cn } from '@/utils/cn';
 import { audioEngine } from '@/utils/audio';
 import { useAnnouncer, useReducedMotion } from '@/hooks/useAccessibility';
+import { COMMAND_DATABASE } from '@/hooks/useCommandAutocomplete';
 
 export interface CommandInputRef {
   focus: () => void;
@@ -15,18 +17,51 @@ interface CommandInputProps {
   disabled?: boolean;
   placeholder?: string;
   onDirectionalMove?: (direction: string) => void;
+  // Optional controlled actions drawer so an external HUD can toggle it
+  showActions?: boolean;
+  onShowActionsChange?: (show: boolean) => void;
 }
 
 export const CommandInput = forwardRef<CommandInputRef, CommandInputProps>(function CommandInput(
-  { onSubmit, commandHistory, disabled = false, placeholder = 'Enter command...', onDirectionalMove },
+  { onSubmit, commandHistory, disabled = false, placeholder = 'Enter command...', onDirectionalMove, showActions: showActionsProp, onShowActionsChange },
   ref
 ) {
   const [input, setInput] = useState('');
   const [historyIndex, setHistoryIndex] = useState(-1);
-  const [showActions, setShowActions] = useState(false);
+  const [internalShowActions, setInternalShowActions] = useState(false);
+  const isControlled = showActionsProp !== undefined;
+  const showActions = isControlled ? showActionsProp : internalShowActions;
+  const setShowActions = (next: boolean) => {
+    if (!isControlled) setInternalShowActions(next);
+    onShowActionsChange?.(next);
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const { announce } = useAnnouncer();
   const prefersReducedMotion = useReducedMotion();
+
+  // Live suggestions come from the shared command database so Tab-completion,
+  // the hint strip, and the help text always describe the same command set.
+  const commandNames = useMemo(() => {
+    const names = new Set<string>();
+    COMMAND_DATABASE.forEach(cmd => {
+      names.add(cmd.name);
+      cmd.aliases.forEach(alias => names.add(alias));
+    });
+    return Array.from(names).sort();
+  }, []);
+
+  const suggestions = useMemo(() => {
+    const query = input.trim().toLowerCase();
+    if (!query || query.includes(' ')) return [];
+    return commandNames.filter(name => name.startsWith(query)).slice(0, 4);
+  }, [input, commandNames]);
+
+  const completeWith = (value: string) => {
+    setInput(value);
+    setHistoryIndex(-1);
+    announce(`Autocompleted: ${value}`, 'polite');
+    inputRef.current?.focus();
+  };
 
   // Expose focus method to parent
   useImperativeHandle(ref, () => ({
@@ -76,16 +111,11 @@ export const CommandInput = forwardRef<CommandInputRef, CommandInputProps>(funct
       }
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      // Simple auto-complete suggestion
-      const suggestions = [
-        'help', 'look', 'go', 'examine', 'take', 'inventory',
-        'talk', 'listen', 'smell', 'status', 'exits', 'think', 'wait'
-      ];
-      const match = suggestions.find(s => s.startsWith(input.toLowerCase()));
-      if (match) {
-        setInput(match);
-        announce(`Autocompleted: ${match}`, 'polite');
+      if (suggestions.length > 0) {
+        completeWith(suggestions[0]);
       }
+    } else if (e.key === 'Escape') {
+      if (showActions) setShowActions(false);
     }
   };
 
@@ -95,6 +125,30 @@ export const CommandInput = forwardRef<CommandInputRef, CommandInputProps>(funct
       audioEngine.playTypingSound();
     }
   }, [input]);
+
+  // Keep the player in flow: when the run is live and nothing is stealing
+  // focus (a modal, the actions tray, a text selection), the prompt owns the
+  // keyboard so players can just start typing.
+  useEffect(() => {
+    if (disabled || showActions) return;
+    const focusIfIdle = () => {
+      const active = document.activeElement;
+      const isTypingElsewhere =
+        active instanceof HTMLElement &&
+        active !== inputRef.current &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable);
+      const modalOpen = document.querySelector('[aria-modal="true"]');
+      if (!isTypingElsewhere && !modalOpen) {
+        inputRef.current?.focus({ preventScroll: true });
+      }
+    };
+    focusIfIdle();
+    window.addEventListener('pointerup', focusIfIdle);
+    return () => window.removeEventListener('pointerup', focusIfIdle);
+  }, [disabled, showActions]);
 
   return (
     <motion.div
@@ -138,21 +192,61 @@ export const CommandInput = forwardRef<CommandInputRef, CommandInputProps>(funct
         </Button>
       </div>
 
-      {/* Actions Menu Toggle - Improved */}
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        <Button
-          onClick={() => setShowActions(!showActions)}
-          disabled={disabled}
-          variant="secondary"
-          size="sm"
-          icon={<HelpCircle className="w-3.5 h-3.5" />}
-          className="flex-1 text-xs"
-          aria-expanded={showActions}
-          aria-controls="actions-menu"
-        >
-          {showActions ? 'Hide Actions' : 'Show Actions'}
-        </Button>
-      </div>
+      {/* Autocomplete suggestions - appear as the player types */}
+      <AnimatePresence>
+        {suggestions.length > 0 && (
+          <motion.div
+            className="mt-2 flex flex-wrap items-center gap-1.5"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
+            role="list"
+            aria-label="Command suggestions"
+          >
+            <span className="text-[10px] font-rajdhani tracking-widest uppercase text-[var(--text-tertiary)] opacity-60">
+              Tab
+            </span>
+            {suggestions.map((suggestion, idx) => (
+              <button
+                key={suggestion}
+                role="listitem"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  completeWith(suggestion);
+                }}
+                className={cn(
+                  'text-xs font-mono px-2 py-0.5 rounded border transition-colors',
+                  idx === 0
+                    ? 'border-[var(--clay-orange)]/60 text-[var(--fungus-glow)] bg-[var(--clay-orange)]/10'
+                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--clay-orange)]/50 hover:text-[var(--fungus-glow)]'
+                )}
+              >
+                {suggestion}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Actions Menu Toggle - only shown when the drawer is uncontrolled;
+          the HUD owns this toggle when it's present. */}
+      {!isControlled && (
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <Button
+            onClick={() => setShowActions(!showActions)}
+            disabled={disabled}
+            variant="secondary"
+            size="sm"
+            icon={<HelpCircle className="w-3.5 h-3.5" />}
+            className="flex-1 text-xs"
+            aria-expanded={showActions}
+            aria-controls="actions-menu"
+          >
+            {showActions ? 'Hide Actions' : 'Show Actions'}
+          </Button>
+        </div>
+      )}
 
       {/* Actions Menu */}
       <AnimatePresence>

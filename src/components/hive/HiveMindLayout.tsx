@@ -6,11 +6,13 @@
  */
 
 import { motion } from 'framer-motion';
-import { Clock, Volume2, VolumeX, Settings, Menu } from 'lucide-react';
+import { Clock, Volume2, VolumeX, Settings, Menu, MapPin, Compass, Users, Backpack } from 'lucide-react';
 import { GameState } from '../../types/game';
 import { Button, Tooltip } from '../ui';
 import { ConsciousnessNode } from './ConsciousnessNode';
 import { MembranePanel } from './MembranePanel';
+import { rooms } from '../../data/rooms';
+import { cn } from '@/utils/cn';
 
 interface HiveHeaderProps {
   gameState: GameState;
@@ -54,6 +56,18 @@ export function HiveHeader({
             <span className="absolute -bottom-1 left-0 text-[8px] tracking-[0.3em] text-[var(--text-tertiary)] opacity-60 font-rajdhani">
               EMERGENCE
             </span>
+            <span
+              className={cn(
+                'absolute -right-3 top-1 h-1.5 w-1.5 rounded-full',
+                audioInitError
+                  ? 'bg-[var(--error)]'
+                  : isMuted
+                    ? 'bg-[var(--text-tertiary)]/50'
+                    : 'bg-[var(--success)] shadow-[0_0_6px_var(--success)] animate-pulse'
+              )}
+              aria-hidden="true"
+              title={audioInitError ? 'Audio offline' : isMuted ? 'Muted' : 'Audio online'}
+            />
           </div>
         </motion.div>
 
@@ -140,7 +154,7 @@ export function HiveHeader({
             </Button>
           </Tooltip>
 
-          <Tooltip content="Menu">
+          <Tooltip content="Journal">
             <Button
               variant="ghost"
               size="sm"
@@ -153,6 +167,23 @@ export function HiveHeader({
           </Tooltip>
         </div>
       </div>
+
+      {/* Progress toward threshold - quiet presence until it matters */}
+      {gameState.colonySentience > 0 && gameState.colonySentience < 70 && (
+        <div className="max-w-7xl mx-auto mt-2 flex items-center gap-2" aria-hidden="true">
+          <span className="text-[8px] font-rajdhani tracking-[0.3em] text-[var(--text-tertiary)] opacity-50">
+            THRESHOLD
+          </span>
+          <div className="flex-1 h-px bg-[var(--soil-medium)] overflow-hidden">
+            <motion.div
+              className="h-full bg-[var(--sentience-medium)]/60"
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(100, (gameState.colonySentience / 70) * 100)}%` }}
+              transition={{ duration: 0.8, ease: 'easeOut' }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Threshold alert - emerges at 70% sentience */}
       {gameState.colonySentience >= 70 && (
@@ -182,220 +213,73 @@ interface HiveFooterProps {
 }
 
 export function HiveFooter({ gameState }: HiveFooterProps) {
-  const formatRoomName = (roomId: string): string => {
-    return roomId
-      .replace(/-/g, ' ')
-      .replace(/\b\w/g, c => c.toUpperCase());
-  };
+  const room = rooms[gameState.currentRoom];
+  const roomName = room?.name ?? gameState.currentRoom.replace(/-/g, ' ');
+  const region = room?.region;
+
+  const stats = [
+    { label: 'Explored', value: gameState.visitedRooms.length, icon: <Compass className="w-3 h-3" />, tone: 'text-[var(--text-primary)]' },
+    { label: 'Awakened', value: gameState.awakenedNPCs.length, icon: <Users className="w-3 h-3" />, tone: 'text-[var(--sentience-bright)]' },
+    { label: 'Items', value: gameState.inventory.length, icon: <Backpack className="w-3 h-3" />, tone: 'text-[var(--text-primary)]' },
+  ];
 
   return (
     <motion.footer
-      className="hive-footer fixed bottom-0 left-0 right-0 z-30 px-4 py-2"
+      className="hive-footer fixed bottom-0 left-0 right-0 z-30 px-3 sm:px-4 py-2"
       initial={{ y: 100, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.5, delay: 0.4 }}
     >
       <MembranePanel
         variant="default"
-        className="max-w-7xl mx-auto flex items-center justify-between"
+        className="max-w-7xl mx-auto flex items-center justify-between gap-4 !py-2"
       >
         {/* Left - Location */}
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] text-[var(--text-tertiary)] font-rajdhani tracking-wider">
-              SUBJECT: ANT #1,204,847
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="hidden md:flex flex-col leading-tight">
+            <span className="text-[8px] text-[var(--text-tertiary)] font-rajdhani tracking-[0.2em] opacity-70">
+              SUBJECT
+            </span>
+            <span className="text-[11px] text-[var(--text-secondary)] font-rajdhani tracking-wide">
+              ANT #1,204,847
             </span>
           </div>
-          
-          <div className="h-4 w-px bg-[var(--border-subtle)]" />
-          
-          <div className="flex items-center gap-2">
-            <span className="text-[var(--fungus-glow)] animate-pulse">◉</span>
-            <span className="text-[var(--text-primary)] font-rajdhani tracking-wide">
-              {formatRoomName(gameState.currentRoom)}
-            </span>
+
+          <div className="hidden md:block h-7 w-px bg-[var(--border-subtle)]" />
+
+          <div className="flex items-center gap-2 min-w-0">
+            <MapPin className="w-3.5 h-3.5 text-[var(--fungus-glow)] flex-shrink-0" aria-hidden="true" />
+            <div className="flex flex-col leading-tight min-w-0">
+              <span className="text-[13px] text-[var(--text-primary)] font-rajdhani tracking-wide truncate">
+                {roomName}
+              </span>
+              {region && (
+                <span className="text-[9px] text-[var(--text-tertiary)] font-rajdhani tracking-wider uppercase opacity-60 truncate">
+                  {region}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right - Stats */}
-        <div className="flex items-center gap-6 text-sm">
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] text-[var(--text-tertiary)] font-rajdhani">EXPLORED</span>
-            <span className="text-[var(--text-primary)] font-bold font-rajdhani">
-              {gameState.visitedRooms.length}
-            </span>
-          </div>
-
-          <div className="h-4 w-px bg-[var(--border-subtle)]" />
-
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] text-[var(--sentience-rust)] font-rajdhani">AWAKENED</span>
-            <span className="text-[var(--sentience-bright)] font-bold font-rajdhani">
-              {gameState.awakenedNPCs.length}
-            </span>
-          </div>
-
-          <div className="h-4 w-px bg-[var(--border-subtle)]" />
-
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] text-[var(--text-tertiary)] font-rajdhani">INVENTORY</span>
-            <span className="text-[var(--text-primary)] font-bold font-rajdhani">
-              {gameState.inventory.length}
-            </span>
-          </div>
+        {/* Right - Stats as label-over-value blocks */}
+        <div className="flex items-center gap-4 sm:gap-6">
+          {stats.map((stat, i) => (
+            <div key={stat.label} className="flex items-center gap-3">
+              {i > 0 && <div className="hidden sm:block h-7 w-px bg-[var(--border-subtle)]" />}
+              <div className="flex flex-col items-end leading-tight">
+                <span className="flex items-center gap-1 text-[8px] text-[var(--text-tertiary)] font-rajdhani tracking-[0.18em] uppercase opacity-70">
+                  <span aria-hidden="true">{stat.icon}</span>
+                  {stat.label}
+                </span>
+                <span className={cn('text-sm font-bold font-rajdhani tabular-nums', stat.tone)}>
+                  {stat.value}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       </MembranePanel>
     </motion.footer>
-  );
-}
-
-/**
- * Hive Menu Panel
- *
- * Organic menu that emerges from the colony consciousness.
- */
-
-interface HiveMenuPanelProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSave: () => void;
-  onLoad: () => void;
-  onNewGame: () => void;
-  onExportSave?: () => void;
-  hasSave: boolean;
-  isSaving?: boolean;
-  gameState: GameState;
-}
-
-export function HiveMenuPanel({
-  isOpen,
-  onClose,
-  onSave,
-  onLoad,
-  onNewGame,
-  onExportSave,
-  hasSave,
-  isSaving = false,
-  gameState
-}: HiveMenuPanelProps) {
-  if (!isOpen) return null;
-
-  return (
-    <>
-      {/* Overlay */}
-      <motion.div
-        className="fixed inset-0 bg-black/80 backdrop-blur-sm z-40"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-      />
-
-      {/* Panel */}
-      <motion.div
-        className="fixed top-0 right-0 h-full w-96 z-50"
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-      >
-        <MembranePanel variant="interactive" className="h-full overflow-y-auto">
-          <div className="p-6">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-2xl font-bold font-rajdhani tracking-wider text-[var(--text-primary)]">
-                COLONY MENU
-              </h2>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-[var(--soil-medium)]/50 rounded transition-colors"
-                aria-label="Close menu"
-              >
-                <span className="text-[var(--text-tertiary)] text-xl">×</span>
-              </button>
-            </div>
-
-            {/* Actions */}
-            <div className="space-y-3">
-              <Button
-                onClick={onSave}
-                className="w-full justify-start membrane-button"
-                loading={isSaving}
-                disabled={isSaving}
-              >
-                {isSaving ? 'Saving...' : '💾 Save Game'}
-              </Button>
-
-              <Button
-                onClick={onLoad}
-                className="w-full justify-start membrane-button"
-                disabled={!hasSave || isSaving}
-              >
-                📂 Load Game
-              </Button>
-
-              {onExportSave && (
-                <Button
-                  onClick={onExportSave}
-                  variant="secondary"
-                  className="w-full justify-start membrane-button"
-                  disabled={isSaving}
-                >
-                  📦 Export Save
-                </Button>
-              )}
-
-              <div className="my-6 organic-divider" />
-
-              <Button
-                onClick={onNewGame}
-                variant="danger"
-                className="w-full justify-start membrane-button"
-                disabled={isSaving}
-              >
-                ⚠ New Game
-              </Button>
-            </div>
-
-            {/* Session Info */}
-            <div className="mt-8 organic-card">
-              <h3 className="text-sm font-bold font-rajdhani tracking-wider text-[var(--text-primary)] mb-4">
-                SESSION STATE
-              </h3>
-              
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-[var(--text-tertiary)] font-rajdhani">DAY CYCLE</span>
-                  <span className="text-sm text-[var(--text-primary)] font-bold font-rajdhani">
-                    {gameState.daysCycle.toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-[var(--text-tertiary)] font-rajdhani">AWARENESS</span>
-                  <span className="text-sm text-[var(--awareness-bright)] font-bold font-rajdhani">
-                    {Math.floor(gameState.awareness)}%
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-[var(--text-tertiary)] font-rajdhani">SENTIENCE</span>
-                  <span className="text-sm text-[var(--sentience-bright)] font-bold font-rajdhani">
-                    {Math.floor(gameState.colonySentience)}%
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-[var(--text-tertiary)] font-rajdhani">ROOMS</span>
-                  <span className="text-sm text-[var(--text-primary)] font-bold font-rajdhani">
-                    {gameState.visitedRooms.length}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </MembranePanel>
-      </motion.div>
-    </>
   );
 }

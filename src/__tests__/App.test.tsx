@@ -69,7 +69,7 @@ describe('App integration', () => {
       expect(screen.queryByRole('button', { name: 'Begin Simulation' })).toBeNull();
     });
 
-    expect(screen.getAllByText('Queens Antechamber').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Queen.s Antechamber/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/You are ant #1,204,847/)).toBeNull();
 
     act(() => {
@@ -90,16 +90,18 @@ describe('App integration', () => {
     act(() => {
       submitCommand('look');
     });
-    expect(screen.getAllByText('Main Tunnel').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Main Tunnel/i).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    const loadButton = await screen.findByRole('button', { name: /Load Game/ });
+    const loadButton = await screen.findByRole('button', { name: /^Load$/i });
     await act(async () => {
       fireEvent.click(loadButton);
     });
 
-    expect((await screen.findAllByText('Queens Antechamber')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /Load Game/ })).toBeNull();
+    expect((await screen.findAllByText(/Queen.s Antechamber/i)).length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /^Load$/i })).toBeNull();
+    });
   });
 
   it('renders Begin Simulation without crashing when storage access throws', async () => {

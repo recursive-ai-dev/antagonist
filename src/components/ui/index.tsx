@@ -469,6 +469,7 @@ interface ScrollPanelProps {
   children: React.ReactNode;
   className?: string;
   autoScroll?: boolean;
+  onScroll?: React.UIEventHandler<HTMLDivElement>;
   ref?: React.Ref<HTMLDivElement>;
   role?: React.AriaRole;
   'aria-label'?: string;
@@ -481,6 +482,7 @@ export function ScrollPanel({
   children,
   className,
   autoScroll = false,
+  onScroll,
   ref,
   role,
   'aria-label': ariaLabel,
@@ -491,6 +493,7 @@ export function ScrollPanel({
   return (
     <div
       ref={ref}
+      onScroll={onScroll}
       data-auto-scroll={autoScroll}
       role={role}
       aria-label={ariaLabel}

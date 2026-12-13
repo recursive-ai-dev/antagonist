@@ -1,15 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { ArrowDown } from 'lucide-react';
 import { OutputLine } from '../types/game';
 import { ScrollPanel } from './ui';
 import type { CommandInputRef } from './CommandInput';
 import { terminalLineVariants } from '@/utils/motionPresets';
-
-function cn(...inputs: any[]) {
-  return twMerge(clsx(inputs));
-}
+import { cn } from '@/utils/cn';
 
 interface TerminalLineProps {
   line: OutputLine;
@@ -67,20 +63,31 @@ interface TerminalOutputProps {
 
 export function TerminalOutput({ outputHistory, autoScroll = true, onQuickCommand, commandInputRef }: TerminalOutputProps) {
   const outputRef = useRef<HTMLDivElement>(null);
-  const lastScrollTop = useRef(0);
   const [hasStarted, setHasStarted] = useState(false);
+  const [isPinnedToBottom, setIsPinnedToBottom] = useState(true);
+
+  // Track whether the reader is at the bottom so new output only auto-scrolls
+  // when they haven't deliberately scrolled back to re-read something.
+  const handleScroll = useCallback(() => {
+    const el = outputRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setIsPinnedToBottom(distance < 40);
+  }, []);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const el = outputRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    setIsPinnedToBottom(true);
+  }, []);
 
   useEffect(() => {
-    if (outputRef.current && autoScroll) {
-      const userScrolledUp = outputRef.current.scrollTop < lastScrollTop.current;
-
-      if (!userScrolledUp || outputHistory.length < 50) {
-        outputRef.current.scrollTop = outputRef.current.scrollHeight;
-      }
-
-      lastScrollTop.current = outputRef.current.scrollTop;
+    if (!outputRef.current || !autoScroll) return;
+    if (isPinnedToBottom) {
+      outputRef.current.scrollTop = outputRef.current.scrollHeight;
     }
-  }, [outputHistory, autoScroll]);
+  }, [outputHistory, autoScroll, isPinnedToBottom]);
 
   // Track if user has started interacting
   useEffect(() => {
@@ -120,8 +127,10 @@ export function TerminalOutput({ outputHistory, autoScroll = true, onQuickComman
   const showWelcome = isEmpty && !hasStarted;
 
   return (
+    <div className="relative flex-1 min-h-0 flex">
     <ScrollPanel
       ref={outputRef}
+      onScroll={handleScroll}
       className="terminal-output flex-1 min-h-0 mx-2 sm:mx-3 p-2 sm:p-3 rounded tunnel-border"
       autoScroll={autoScroll}
       role="log"
@@ -196,6 +205,24 @@ export function TerminalOutput({ outputHistory, autoScroll = true, onQuickComman
         <div className="h-4" />
       </div>
     </ScrollPanel>
+
+      {/* Jump-to-latest - appears only when the reader has scrolled up */}
+      <AnimatePresence>
+        {!isPinnedToBottom && (
+          <motion.button
+            onClick={() => scrollToBottom()}
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full border border-[var(--clay-orange)]/50 bg-[var(--soil-deep)]/95 px-3 py-1.5 text-xs font-rajdhani tracking-wide text-[var(--fungus-glow)] shadow-lg backdrop-blur"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            aria-label="Jump to the latest output"
+          >
+            <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+            New output
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -212,12 +239,14 @@ function QuickCommandButton({ command, description, onClick }: QuickCommandButto
 
   return (
     <button
-      className="group text-left hover:bg-[var(--fungus-glow)]/10 px-3 py-2 rounded transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--fungus-glow)]/50"
+      className="group flex items-center gap-2 text-left px-3 py-2 rounded-md border border-[var(--border-subtle)] bg-[var(--soil-medium)]/30 hover:border-[var(--clay-orange)]/60 hover:bg-[var(--clay-orange)]/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--clay-orange)]/60"
       onClick={handleClick}
       aria-label={`${command} - ${description}`}
-      title={`${command} - ${description}`}
+      title={description}
     >
-      <span className="font-semibold group-hover:text-[var(--fungus-glow)] transition-colors">{command}</span>
+      <span className="text-[var(--clay-orange)]/80 group-hover:text-[var(--fungus-glow)] transition-colors select-none" aria-hidden="true">›</span>
+      <span className="font-semibold text-[var(--text-primary)] group-hover:text-[var(--fungus-glow)] transition-colors">{command}</span>
+      <span className="ml-auto hidden sm:inline text-[10px] text-[var(--text-tertiary)] opacity-0 group-hover:opacity-100 transition-opacity">{description}</span>
     </button>
   );
 }

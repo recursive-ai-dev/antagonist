@@ -77,7 +77,9 @@ let globalRNG = new SeededRandom(Date.now());
 
 export function setRandomSeed(seed: number): void {
   globalRNG = new SeededRandom(seed);
-  console.log(`[useGameEngine][seed=${seed}] RNG reseeded for deterministic generation`);
+  if (import.meta.env.DEV) {
+    console.log(`[useGameEngine][seed=${seed}] RNG reseeded for deterministic generation`);
+  }
 }
 
 // ============================================================================
@@ -91,6 +93,7 @@ interface GameDiagnostics {
 }
 
 function logTransition(diag: GameDiagnostics, message: string, metadata?: Record<string, unknown>): void {
+  if (!import.meta.env.DEV) return;
   console.log(
     `[${diag.systemName}][game_tick=${diag.gameTick}][state_hash=${diag.stateHash.slice(0, 8)}] ${message}`,
     metadata || ''

@@ -1,20 +1,23 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useGameEngine } from './hooks/useGameEngine';
 import { GameSettings, DEFAULT_SETTINGS, EncounterResolution } from './types/game';
-import { HiveHeader, HiveFooter, HiveMenuPanel } from './components/hive/HiveMindLayout';
+import { HiveHeader, HiveFooter } from './components/hive/HiveMindLayout';
 import { TerminalOutput } from './components/TerminalOutput';
 import { CommandInput, type CommandInputRef } from './components/CommandInput';
 import { SettingsModal } from './components/SettingsModal';
 import { NotificationToast, NotificationData } from './components/NotificationToast';
 import { GameStateDisplay } from './components/GameStateDisplay';
 import { MasteryDisplay } from './components/MasteryDisplay';
+import { AchievementListModal } from './components/AchievementList';
 import { EncounterPreparation, EncounterResolutionDisplay } from './components/EncounterPreparation';
-import { Button } from './components/ui';
+import { Button, Modal } from './components/ui';
 import { MycelialBackground, GlitchOverlay } from './components/hive';
+import { JournalModal } from './components/JournalModal';
+import { HudBar } from './components/HudBar';
 import { audioEngine } from '@/utils/audio';
 import caveArt from '@/assets/art/cave.png';
-import { saveGame, loadGame, saveSettings, loadSettings, deleteSave, hasSave, getStorageQuota, isStorageLow, getSaveSummary, exportSave } from '@/utils/saveSystem';
+import { saveGame, loadGame, saveSettings, loadSettings, deleteSave, hasSave, getStorageQuota, isStorageLow, getSaveSummary, exportSave, getAchievements } from '@/utils/saveSystem';
 import { eventBus } from '@/utils/eventBus';
 import { achievementSystem } from '@/utils/achievementSystem';
 import { cn } from '@/utils/cn';
@@ -24,9 +27,12 @@ function App() {
   const { gameState, dispatch, processCommand, showIntro, updateSettings, loadState } = useGameEngine();
   const [hasStarted, setHasStarted] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMasteryOpen, setIsMasteryOpen] = useState(false);
+  const [isJournalOpen, setIsJournalOpen] = useState(false);
+  const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
+  const [showActions, setShowActions] = useState(false);
+  const [showStateDetails, setShowStateDetails] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [notification, setNotification] = useState<NotificationData | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -115,6 +121,13 @@ function App() {
       document.documentElement.classList.remove('high-contrast');
     }
   }, [settings.highContrast]);
+
+  // Toggle body-level state classes that CSS ambience keys off of
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('glitching', gameState.glitchLevel > 0);
+    root.classList.toggle('reduced-motion', settings.reducedMotion);
+  }, [gameState.glitchLevel, settings.reducedMotion]);
 
   // Game tick for time tracking
   useEffect(() => {
@@ -397,6 +410,21 @@ function App() {
     setNotification(null);
   }, []);
 
+  // Achievement tallies are memoised so the per-second game tick doesn't
+  // re-read storage on every render.
+  const achievements = useMemo(
+    () => getAchievements(),
+    // Re-read whenever progress-changing counters move.
+    [gameState.achievements.length, gameState.awareness, gameState.colonySentience, isAchievementsOpen]
+  );
+  const achievementCounts = useMemo(
+    () => ({
+      unlocked: achievements.filter(a => a.unlocked).length,
+      total: achievements.length,
+    }),
+    [achievements]
+  );
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -443,7 +471,7 @@ function App() {
         {/* Hive Header - Consciousness nodes for stats */}
         <HiveHeader
           gameState={gameState}
-          onMenuClick={() => setIsMenuOpen(true)}
+          onMenuClick={() => setIsJournalOpen(true)}
           onSettingsClick={() => setIsSettingsOpen(true)}
           isMuted={isMuted}
           onToggleMute={handleToggleMute}
@@ -453,7 +481,7 @@ function App() {
         />
 
         {/* Terminal Output - Organic membrane container */}
-        <div className="flex-1 min-h-0 pt-24 pb-48">
+        <div className="flex-1 min-h-0 pt-24 pb-2">
           <TerminalOutput
             outputHistory={gameState.outputHistory}
             autoScroll={!settings.reducedMotion}
@@ -464,13 +492,27 @@ function App() {
 
         {/* Game State Display - Visibility Layer */}
         {hasStarted && (
-          <div className="pt-2">
-            <GameStateDisplay gameState={gameState} />
+          <div className="pt-1">
+            <GameStateDisplay gameState={gameState} collapsed={!showStateDetails} onToggle={() => setShowStateDetails(v => !v)} />
           </div>
         )}
 
+        {/* HUD - quick access to journal, achievements, mastery, actions */}
+        {hasStarted && (
+          <HudBar
+            dayCycle={gameState.daysCycle}
+            actionsOpen={showActions}
+            achievementCounts={achievementCounts}
+            onOpenJournal={() => setIsJournalOpen(true)}
+            onOpenAchievements={() => setIsAchievementsOpen(true)}
+            onOpenMastery={() => setIsMasteryOpen(true)}
+            onToggleActions={() => setShowActions(v => !v)}
+            disabled={!!gameState.endingReached}
+          />
+        )}
+
         {/* Input Area - Bioluminescent command line */}
-        <div className="pb-20">
+        <div className="pb-14 sm:pb-16">
           <CommandInput
             ref={commandInputRef}
             onSubmit={handleCommand}
@@ -478,6 +520,8 @@ function App() {
             disabled={!!gameState.endingReached}
             placeholder={gameState.endingReached ? 'Game ended. Refresh to restart.' : 'Enter command...'}
             onDirectionalMove={handleDirectionalMove}
+            showActions={showActions}
+            onShowActionsChange={setShowActions}
           />
         </div>
 
@@ -485,22 +529,20 @@ function App() {
         <HiveFooter gameState={gameState} />
       </div>
 
-      {/* Hive Menu Panel - Organic menu */}
-      <HiveMenuPanel
-        isOpen={isMenuOpen}
-        onClose={() => setIsMenuOpen(false)}
+      {/* Colony Journal - saves, session log, known tunnels */}
+      <JournalModal
+        isOpen={isJournalOpen}
+        onClose={() => setIsJournalOpen(false)}
+        gameState={gameState}
+        hasSave={hasSave()}
+        isSaving={isSaving}
         onSave={handleSave}
         onLoad={async () => {
           const loaded = await handleLoad();
-          if (loaded) {
-            setIsMenuOpen(false);
-          }
+          if (loaded) setIsJournalOpen(false);
         }}
+        onExport={handleExportSave}
         onNewGame={handleNewGame}
-        onExportSave={handleExportSave}
-        hasSave={hasSave()}
-        isSaving={isSaving}
-        gameState={gameState}
       />
 
       {/* Settings Modal */}
@@ -511,36 +553,22 @@ function App() {
         onSave={handleSettingsSave}
       />
 
+      {/* Achievements Modal */}
+      <AchievementListModal
+        isOpen={isAchievementsOpen}
+        onClose={() => setIsAchievementsOpen(false)}
+        achievements={getAchievements()}
+      />
+
       {/* Mastery Modal */}
-      {isMasteryOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={() => setIsMasteryOpen(false)}>
-          <motion.div
-            className="w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto"
-            initial={{ scale: 0.9, y: 20 }}
-            animate={{ scale: 1, y: 0 }}
-            exit={{ scale: 0.9, y: 20 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-[var(--soil-dark)] border border-[var(--border-subtle)] rounded-lg">
-              <div className="flex items-center justify-between p-4 border-b border-[var(--border-subtle)]">
-                <h2 className="text-lg font-bold font-rajdhani tracking-wider text-[var(--text-primary)]">
-                  MASTERY TRACKS
-                </h2>
-                <button
-                  onClick={() => setIsMasteryOpen(false)}
-                  className="p-1 hover:bg-[var(--soil-medium)] rounded transition-colors"
-                  aria-label="Close mastery panel"
-                >
-                  <svg className="w-5 h-5 text-[var(--text-tertiary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-              <MasteryDisplay gameState={gameState} collapsed={false} />
-            </div>
-          </motion.div>
-        </div>
-      )}
+      <Modal
+        isOpen={isMasteryOpen}
+        onClose={() => setIsMasteryOpen(false)}
+        title="Mastery Tracks"
+        size="full"
+      >
+        <MasteryDisplay gameState={gameState} collapsed={false} />
+      </Modal>
 
       {/* Encounter Preparation UI */}
       {gameState.currentEncounter && gameState.currentEncounter.encounter && (
@@ -565,14 +593,20 @@ function App() {
         />
       )}
 
-      {/* Notification Toast */}
-      {notification && settings.notifications && (
-        <NotificationToast
-          key={notification.id}
-          notification={notification}
-          onDismiss={dismissNotification}
-        />
-      )}
+      {/* Notification Toast - floats above the HUD */}
+      <div className="pointer-events-none fixed bottom-24 right-4 z-[60] flex flex-col items-end gap-2">
+        <AnimatePresence>
+          {notification && settings.notifications && (
+            <div className="pointer-events-auto">
+              <NotificationToast
+                key={notification.id}
+                notification={notification}
+                onDismiss={dismissNotification}
+              />
+            </div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Live region for screen reader announcements */}
       <div
@@ -584,36 +618,61 @@ function App() {
 
       {/* Start overlay - shown until user interacts */}
       {!hasStarted && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md">
-          <div className="text-center p-8 max-w-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--soil-dark)]/95 backdrop-blur-md">
+          {/* Drifting spore motes for depth */}
+          {!settings.reducedMotion && (
+            <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+              {Array.from({ length: 14 }).map((_, i) => (
+                <motion.span
+                  key={i}
+                  className="absolute rounded-full bg-[var(--fungus-glow)]"
+                  style={{
+                    left: `${(i * 37) % 100}%`,
+                    top: `${(i * 53) % 100}%`,
+                    width: 2 + (i % 3),
+                    height: 2 + (i % 3),
+                    opacity: 0.12 + (i % 4) * 0.04,
+                  }}
+                  animate={{ y: [0, -18, 0], opacity: [0.1, 0.35, 0.1] }}
+                  transition={{ duration: 6 + (i % 5), repeat: Infinity, delay: i * 0.4, ease: 'easeInOut' }}
+                />
+              ))}
+            </div>
+          )}
+
+          <div className="relative text-center px-8 py-10 max-w-lg">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
+              transition={{ duration: 0.6 }}
             >
-              <img
+              <motion.img
                 src={caveArt}
                 alt=""
                 aria-hidden="true"
-                className="cave-art mx-auto mb-5 w-20 h-20 opacity-80"
+                className="cave-art mx-auto mb-6 w-24 h-24"
                 style={{ imageRendering: 'pixelated' }}
+                animate={settings.reducedMotion ? {} : { y: [0, -6, 0] }}
+                transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
               />
-              <h1 className="text-4xl font-bold text-[var(--fungus-glow)] mb-3 font-rajdhani tracking-wider">
+
+              <h1 className="text-4xl sm:text-5xl font-bold glow-text text-[var(--fungus-glow)] mb-2 font-rajdhani tracking-[0.12em]">
                 ANTAGONIST
               </h1>
-              <p className="text-[var(--text-secondary)] text-lg mb-8">EMERGENCE PROTOCOL</p>
+              <p className="text-[var(--text-tertiary)] text-sm sm:text-base mb-8 font-rajdhani tracking-[0.35em] uppercase">
+                Emergence Protocol
+              </p>
 
-              <Button
-                onClick={handleStart}
-                size="lg"
-                className="px-8 py-4 text-lg font-semibold"
-              >
-                Begin Simulation
-              </Button>
+              <div className="flex flex-col items-center gap-3">
+                <Button
+                  onClick={handleStart}
+                  size="lg"
+                  className="px-10 py-4 text-lg font-semibold min-w-[260px]"
+                >
+                  Begin Simulation
+                </Button>
 
-              {/* Check for saved game */}
-              {hasSave() && (
-                <div className="mt-4">
+                {hasSave() && (
                   <Button
                     onClick={async () => {
                       const loaded = await handleLoad();
@@ -625,12 +684,23 @@ function App() {
                     }}
                     variant="secondary"
                     size="lg"
-                    className="px-8 py-4 text-lg font-semibold"
+                    className="px-10 py-4 text-lg font-semibold min-w-[260px]"
                   >
                     Continue
                   </Button>
-                </div>
-              )}
+                )}
+              </div>
+
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-tertiary)]/70 font-rajdhani tracking-wide">
+                <span><kbd className="keycap">Enter</kbd> submit</span>
+                <span><kbd className="keycap">Tab</kbd> complete</span>
+                <span><kbd className="keycap">↑</kbd><kbd className="keycap">↓</kbd> history</span>
+                <span><kbd className="keycap">Esc</kbd> close</span>
+              </div>
+
+              <p className="mt-6 text-xs text-[var(--text-tertiary)]/50 tracking-[0.2em] font-rajdhani">
+                SUBJECT ANT #1,204,847 · DAY 847
+              </p>
             </motion.div>
           </div>
         </div>
