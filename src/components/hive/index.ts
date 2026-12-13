@@ -10,4 +10,4 @@ export { ConsciousnessNode, NodeCluster } from './ConsciousnessNode';
 export { PheromoneTrail, PheromoneLink } from './PheromoneTrail';
 export { GlitchOverlay, GlitchText } from './GlitchOverlay';
 export { ContextualNodes, ActionCluster } from './ContextualNodes';
-export { HiveHeader, HiveFooter, HiveMenuPanel } from './HiveMindLayout';
+export { HiveHeader, HiveFooter } from './HiveMindLayout';

@@ -49,6 +49,7 @@ interface NotificationToastProps {
 const SEVERITY_CONFIG: Record<NotificationSeverity, {
   icon: React.ReactNode;
   color: string;
+  progressColor: string;
   bgColor: string;
   borderColor: string;
   defaultDuration: number;
@@ -56,6 +57,7 @@ const SEVERITY_CONFIG: Record<NotificationSeverity, {
   info: {
     icon: <Info className="w-5 h-5" />,
     color: 'text-blue-400',
+    progressColor: 'bg-blue-400/70',
     bgColor: 'bg-blue-900/20',
     borderColor: 'border-blue-500/30',
     defaultDuration: 5000,
@@ -63,6 +65,7 @@ const SEVERITY_CONFIG: Record<NotificationSeverity, {
   success: {
     icon: <CheckCircle className="w-5 h-5" />,
     color: 'text-green-400',
+    progressColor: 'bg-green-400/70',
     bgColor: 'bg-green-900/20',
     borderColor: 'border-green-500/30',
     defaultDuration: 4000,
@@ -70,6 +73,7 @@ const SEVERITY_CONFIG: Record<NotificationSeverity, {
   warning: {
     icon: <AlertTriangle className="w-5 h-5" />,
     color: 'text-yellow-400',
+    progressColor: 'bg-yellow-400/70',
     bgColor: 'bg-yellow-900/20',
     borderColor: 'border-yellow-500/30',
     defaultDuration: 6000,
@@ -77,6 +81,7 @@ const SEVERITY_CONFIG: Record<NotificationSeverity, {
   error: {
     icon: <AlertCircle className="w-5 h-5" />,
     color: 'text-red-400',
+    progressColor: 'bg-red-400/70',
     bgColor: 'bg-red-900/20',
     borderColor: 'border-red-500/30',
     defaultDuration: 8000, // Longer for errors so users can read recovery steps
@@ -84,6 +89,7 @@ const SEVERITY_CONFIG: Record<NotificationSeverity, {
   achievement: {
     icon: <Trophy className="w-5 h-5" />,
     color: 'text-[var(--rarity-legendary)]',
+    progressColor: 'bg-[var(--rarity-legendary)]/70',
     bgColor: 'bg-[var(--rarity-legendary)]/10',
     borderColor: 'border-[var(--rarity-legendary)]/40',
     defaultDuration: 6000,
@@ -206,7 +212,7 @@ export function NotificationToast({ notification, onDismiss }: NotificationToast
       {!noAutoDismiss && (
         <div className="h-1 bg-[var(--soil-deep)]/50">
           <motion.div
-            className={cn('h-full rounded-full', config.color.replace('text-', 'bg-'))}
+            className={cn('h-full rounded-full', config.progressColor)}
             initial={{ width: '100%' }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.1, ease: 'linear' }}
